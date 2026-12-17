@@ -65,4 +65,16 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> announcements() async =>
       ((await _send(() => _http.get(_uri('/api/announcements'), headers: _headers))) as List).cast<Map<String, dynamic>>();
+
+  Future<List<Map<String, dynamic>>> events() async =>
+      ((await _send(() => _http.get(_uri('/api/events'), headers: _headers))) as List).cast<Map<String, dynamic>>();
+
+  Future<Map<String, dynamic>> registerEvent(String id) async =>
+      (await _send(() => _http.post(_uri('/api/events/$id/register'), headers: _headers, body: '{}'))) as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> unregisterEvent(String id) async =>
+      (await _send(() => _http.delete(_uri('/api/events/$id/register'), headers: _headers))) as Map<String, dynamic>;
+
+  Future<List<Map<String, dynamic>>> groups() async =>
+      ((await _send(() => _http.get(_uri('/api/groups'), headers: _headers))) as List).cast<Map<String, dynamic>>();
 }

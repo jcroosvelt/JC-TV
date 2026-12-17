@@ -14,6 +14,7 @@ class Strings {
       'signOut': 'Se déconnecter', 'loading': 'Chargement…', 'retry': 'Réessayer',
       'networkError': 'Connexion impossible. Vérifiez votre réseau.', 'invalidCreds': 'Identifiants invalides.',
       'comingSoon': 'Cette rubrique arrive bientôt.', 'offlineData': 'Hors ligne — données du',
+      'events': 'Événements', 'groups': 'Groupes et ministères', 'noEvents': 'Aucun événement à venir.', 'noGroups': 'Aucun groupe pour le moment.', 'register': 'S\'inscrire', 'unregister': 'Se désinscrire', 'registered': 'Inscrit', 'full': 'Complet', 'cancelled': 'Annulé', 'spotsLeft': 'places restantes', 'registrations': 'inscrits', 'ministry': 'Ministère', 'registrationFailed': 'Inscription impossible.',
       'signedInAs': 'Connecté :', 'required': 'Champ obligatoire',
     },
     'en': {
@@ -25,6 +26,7 @@ class Strings {
       'signOut': 'Sign out', 'loading': 'Loading…', 'retry': 'Retry',
       'networkError': 'Cannot connect. Check your network.', 'invalidCreds': 'Invalid credentials.',
       'comingSoon': 'This section is coming soon.', 'offlineData': 'Offline — data from',
+      'events': 'Events', 'groups': 'Groups and ministries', 'noEvents': 'No upcoming events.', 'noGroups': 'No groups yet.', 'register': 'Register', 'unregister': 'Cancel registration', 'registered': 'Registered', 'full': 'Full', 'cancelled': 'Cancelled', 'spotsLeft': 'spots left', 'registrations': 'registered', 'ministry': 'Ministry', 'registrationFailed': 'Registration failed.',
       'signedInAs': 'Signed in:', 'required': 'Required field',
     },
     'ht': {
@@ -36,6 +38,7 @@ class Strings {
       'signOut': 'Dekonekte', 'loading': 'Ap chaje…', 'retry': 'Eseye ankò',
       'networkError': 'Pa ka konekte. Verifye rezo ou.', 'invalidCreds': 'Idantifyan pa bon.',
       'comingSoon': 'Rubrik sa a ap vini byento.', 'offlineData': 'San entènèt — done yo date',
+      'events': 'Evènman', 'groups': 'Gwoup ak ministè', 'noEvents': 'Pa gen evènman k ap vini.', 'noGroups': 'Pa gen gwoup pou kounye a.', 'register': 'Enskri', 'unregister': 'Anile enskripsyon', 'registered': 'Enskri', 'full': 'Konplè', 'cancelled': 'Anile', 'spotsLeft': 'plas ki rete', 'registrations': 'enskri', 'ministry': 'Ministè', 'registrationFailed': 'Enskripsyon pa posib.',
       'signedInAs': 'Konekte :', 'required': 'Chan obligatwa',
     },
   };

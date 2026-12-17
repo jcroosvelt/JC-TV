@@ -22,6 +22,10 @@ class AppState extends ChangeNotifier {
   Map<String, dynamic>? me;
   List<Map<String, dynamic>> announcements = [];
   bool announcementsOffline = false;
+  List<Map<String, dynamic>> events = [];
+  List<Map<String, dynamic>> groups = [];
+  bool activitiesOffline = false;
+  String? activitiesError;
   String lang = 'fr';
   Map<String, dynamic>? daily; // {date, reading, prayer} pour le jour affiché
   bool dailyOffline = false;
@@ -90,6 +94,8 @@ class AppState extends ChangeNotifier {
     api.token = null;
     me = null;
     announcements = [];
+    events = [];
+    groups = [];
     daily = null;
     auth = AuthStatus.signedOut;
     notifyListeners();
@@ -129,5 +135,42 @@ class AppState extends ChangeNotifier {
       announcementsOffline = true;
     }
     notifyListeners();
+  }
+
+  /// Événements et groupes (selon les modules activés de l'église).
+  Future<void> loadActivities() async {
+    try {
+      if (config.modules.contains('events')) events = await api.events();
+      if (config.modules.contains('groups')) groups = await api.groups();
+      activitiesOffline = false;
+    } on ApiException catch (e) {
+      if (e.status == 401) {
+        await signOut();
+        return;
+      }
+      activitiesOffline = true;
+    }
+    notifyListeners();
+  }
+
+  /// Inscrit ou désinscrit le membre ; renvoie false si le serveur refuse (complet, fermé...), avec le message dans [activitiesError].
+  Future<bool> toggleRegistration(Map<String, dynamic> event) async {
+    activitiesError = null;
+    try {
+      final id = event['id'] as String;
+      final updated = event['registered'] == true ? await api.unregisterEvent(id) : await api.registerEvent(id);
+      events = [for (final e in events) e['id'] == id ? updated : e];
+      notifyListeners();
+      return true;
+    } on ApiException catch (e) {
+      if (e.status == 401) {
+        await signOut();
+        return false;
+      }
+      activitiesError = e.isNetwork ? null : e.message;
+      activitiesOffline = e.isNetwork;
+      notifyListeners();
+      return false;
+    }
   }
 }

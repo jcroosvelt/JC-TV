@@ -18,6 +18,7 @@ Voir MASTER_PROMPT §6.
 ## Implémenté (Lot 5)
 - `GET /api/config` (public) : nom, thème, langues, modules, contact. Lue par l'application au démarrage : c'est le mécanisme de personnalisation par église.
 - `PUT /api/admin/settings` (church.manage) : validation stricte (couleurs #RRGGBB, modules et langues en liste blanche, https pour les liens).
+- `GET/POST /api/events`, `PATCH /api/events/:id`, `POST/DELETE /api/events/:id/register` (membre connecté), `GET /api/events/:id/registrations` (content.write, tracé dans l'audit) ; `GET/POST /api/groups`, `PATCH /api/groups/:id`. Capacité garantie par verrou de ligne ; la base interdit de rattacher une inscription à l'événement d'une autre église.
 - `GET/POST /api/announcements`, `PATCH /api/announcements/:id` : les membres voient le publié ; content.write voit tout.
 - Interface : `/login`, `/dashboard`.
 

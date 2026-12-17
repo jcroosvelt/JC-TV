@@ -2,6 +2,7 @@
 
 ## [Non publié]
 ### Ajouté
+- Lot 8 : événements (brouillon/publié/annulé, lieu, capacité, inscriptions ouvertes/fermées, liste des inscrits tracée dans l'audit) et groupes/ministères ; migration 0005 ; API /api/events, /api/events/:id/register, /api/groups ; formulaires du tableau de bord ; écran mobile Activités ; 17 tests.
 - Base Neon de production `jc-tv` (migrations appliquées, sans donnée de démonstration) et script `create-church` pour créer une vraie église.
 - Bible : canon protestant (66 livres) en plus du catholique (73), plusieurs traductions par application avec sélecteur, champ `"bibles"` dans church.json, validation et copie par build-church-app.sh ; correction du chargement sur plateformes sans isolat (web) ; ADR-010.
 - Bible embarquée (infrastructure) : format JSON, validateur (licence/source obligatoires, canon catholique 73 livres), lecteur mobile (livres, chapitres, versets, recherche sans accent, licence affichée), module « bible » ; docs/BIBLE.md.

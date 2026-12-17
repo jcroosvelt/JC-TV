@@ -18,6 +18,10 @@ const _reading = {'date': '2026-12-20', 'reference': 'Jean 3, 16-18', 'translati
 const _prayer = {'date': '2026-12-20', 'title': 'Prière du matin', 'body': 'Seigneur, merci.', 'status': 'published'};
 
 MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map<String, dynamic>>? anns, List<String>? log}) {
+  final events = <Map<String, dynamic>>[
+    {'id': 'e1', 'title': 'Veillée de prière', 'description': '', 'location': 'Temple', 'startsAt': '2030-12-31T20:00:00.000Z', 'endsAt': null, 'capacity': 2, 'registrationOpen': true, 'status': 'published', 'registeredCount': 1, 'registered': false},
+    {'id': 'e2', 'title': 'Pique-nique', 'description': '', 'location': '', 'startsAt': '2030-12-30T10:00:00.000Z', 'endsAt': null, 'capacity': 1, 'registrationOpen': true, 'status': 'published', 'registeredCount': 1, 'registered': false},
+  ];
   return MockClient((req) async {
     log?.add('${req.method} ${req.url.path}');
     if (down) throw http.ClientException('hors ligne');
@@ -36,6 +40,15 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
         if (!authed) return j({'error': 'x'}, 401);
         final d = req.url.queryParameters['date'] ?? '2026-12-20';
         return j(d == '2026-12-20' ? {'date': d, 'reading': _reading, 'prayer': _prayer} : {'date': d, 'reading': null, 'prayer': null});
+      case 'GET /api/events': return authed ? j(events) : j({'error': 'x'}, 401);
+      case 'GET /api/groups': return authed ? j([{'id': 'g1', 'name': 'Chorale', 'kind': 'ministry', 'description': '', 'schedule': 'Jeudi 18 h 30', 'location': 'Grande salle', 'contact': ''}]) : j({'error': 'x'}, 401);
+      case 'POST /api/events/e1/register':
+        events[0] = {...events[0], 'registered': true, 'registeredCount': 2};
+        return j(events[0]);
+      case 'POST /api/events/e2/register': return j({'error': 'Cet événement est complet.'}, 409);
+      case 'DELETE /api/events/e1/register':
+        events[0] = {...events[0], 'registered': false, 'registeredCount': 1};
+        return j(events[0]);
       case 'POST /api/auth/logout': return j({'ok': true});
     }
     return j({'error': 'inconnu'}, 404);

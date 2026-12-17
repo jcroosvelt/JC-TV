@@ -4,13 +4,17 @@ import { api, css } from "../ui";
 
 type Me = { user: { displayName: string }; role: string; permissions: string[] };
 type Cfg = { name: string; theme: { primary?: string; secondary?: string }; languages: string[]; enabledModules: string[] };
+type Ev = { id: string; title: string; location: string; startsAt: string; capacity: number | null; registrationOpen: boolean; status: string; registeredCount: number };
+type Grp = { id: string; name: string; kind: string; schedule: string; location: string; status: string };
 type Ann = { id: string; title: string; body: string; status: string; urgent: boolean };
 const STATUS: Record<string, string> = { draft: "brouillon", published: "publiée", archived: "archivée" };
+const EV_STATUS: Record<string, string> = { draft: "brouillon", published: "publié", cancelled: "annulé" };
 const MODULES: [string, string][] = [["home", "Accueil"], ["live", "Direct"], ["radio", "Radio"], ["reading", "Lecture du jour"], ["prayer", "Prière"],
   ["events", "Calendrier"], ["groups", "Groupes"], ["teachings", "Enseignements"], ["songs", "Chants"], ["news", "Actualités"], ["bible", "Bible"]];
 
 export default function Dashboard() {
-  const [me, setMe] = useState<Me | null>(null); const [cfg, setCfg] = useState<Cfg | null>(null); const [anns, setAnns] = useState<Ann[]>([]);
+  const [me, setMe] = useState<Me | null>(null); const [cfg, setCfg] = useState<Cfg | null>(null); const [anns, setAnns] = useState<Ann[]>([]); const [evs, setEvs] = useState<Ev[]>([]); const [grps, setGrps] = useState<Grp[]>([]);
+  const [regs, setRegs] = useState<{ id: string; list: { displayName: string; email: string }[] } | null>(null);
   const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   const can = (p: string) => !!me?.permissions.includes(p);
 
@@ -18,7 +22,9 @@ export default function Dashboard() {
     try {
       const m = await api<Me>("/api/auth/me"); setMe(m);
       setCfg(await api<Cfg>("/api/config"));
-      setAnns(await api<Ann[]>("/api/announcements" + (m.permissions.includes("content.write") ? "?all=1" : "")));
+      const q = m.permissions.includes("content.write") ? "?all=1" : "";
+      setAnns(await api<Ann[]>("/api/announcements" + q));
+      if (m.permissions.includes("content.write")) { setEvs(await api<Ev[]>("/api/events" + q)); setGrps(await api<Grp[]>("/api/groups" + q)); }
     } catch (x) { if ((x as { status?: number }).status === 401) location.href = "/login"; else setErr((x as Error).message); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -55,6 +61,39 @@ export default function Dashboard() {
           </div>
         ))}
       </section>
+
+      {can("content.write") && <EventForm onCreate={(b) => run(() => api("/api/events", { method: "POST", body: JSON.stringify(b) }), "Événement enregistré.")} />}
+      {can("content.write") && <section style={css.card}>
+        <h2>Événements</h2>
+        {evs.length === 0 && <p>Aucun événement.</p>}
+        {evs.map((e) => (
+          <div key={e.id} style={{ borderTop: "1px solid #eef1f7", padding: "10px 0" }}>
+            <strong>{e.title}</strong> <em>({EV_STATUS[e.status] ?? e.status})</em> — {new Date(e.startsAt).toLocaleString("fr-FR")}{e.location ? ` — ${e.location}` : ""}
+            <div>{e.registrationOpen ? `Inscriptions ouvertes : ${e.registeredCount}${e.capacity ? ` / ${e.capacity}` : ""}` : "Inscriptions fermées"}</div>
+            <div style={{ marginTop: 6, display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {e.status !== "published" && <button style={css.btn2} onClick={() => run(() => api(`/api/events/${e.id}`, { method: "PATCH", body: JSON.stringify({ status: "published" }) }), "Publié.")}>Publier</button>}
+              {e.status === "published" && <button style={css.btn2} onClick={() => run(() => api(`/api/events/${e.id}`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) }), "Événement annulé.")}>Annuler l'événement</button>}
+              <button style={css.btn2} onClick={() => run(() => api(`/api/events/${e.id}`, { method: "PATCH", body: JSON.stringify({ registrationOpen: !e.registrationOpen }) }), "Inscriptions mises à jour.")}>{e.registrationOpen ? "Fermer" : "Ouvrir"} les inscriptions</button>
+              <button style={css.btn2} onClick={async () => setRegs({ id: e.id, list: await api(`/api/events/${e.id}/registrations`) })}>Voir les inscrits</button>
+            </div>
+            {regs?.id === e.id && <ul>{regs.list.length === 0 ? <li>Aucun inscrit.</li> : regs.list.map((r) => <li key={r.email}>{r.displayName} — {r.email}</li>)}</ul>}
+          </div>
+        ))}
+      </section>}
+      {can("content.write") && <GroupForm onCreate={(b) => run(() => api("/api/groups", { method: "POST", body: JSON.stringify(b) }), "Groupe enregistré.")} />}
+      {can("content.write") && <section style={css.card}>
+        <h2>Groupes et ministères</h2>
+        {grps.length === 0 && <p>Aucun groupe.</p>}
+        {grps.map((g) => (
+          <div key={g.id} style={{ borderTop: "1px solid #eef1f7", padding: "10px 0" }}>
+            <strong>{g.name}</strong> <em>({g.kind === "ministry" ? "ministère" : "groupe"}, {STATUS[g.status] ?? g.status})</em>{g.schedule ? ` — ${g.schedule}` : ""}
+            <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
+              {g.status !== "published" && <button style={css.btn2} onClick={() => run(() => api(`/api/groups/${g.id}`, { method: "PATCH", body: JSON.stringify({ status: "published" }) }), "Publié.")}>Publier</button>}
+              {g.status !== "archived" && <button style={css.btn2} onClick={() => run(() => api(`/api/groups/${g.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) }), "Archivé.")}>Archiver</button>}
+            </div>
+          </div>
+        ))}
+      </section>}
 
       {can("church.manage") && <SettingsForm cfg={cfg} onSave={(b) => run(() => api("/api/admin/settings", { method: "PUT", body: JSON.stringify(b) }), "Réglages enregistrés.")} />}
     </main>
@@ -123,5 +162,43 @@ function DailyForm({ onSave }: { onSave: (kind: "reading" | "prayer", date: stri
       </form>
       <p><label><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /> Publier (visible dans l'application) — sinon enregistré en brouillon</label></p>
     </section>
+  );
+}
+
+function EventForm({ onCreate }: { onCreate: (b: object) => void }) {
+  const [f, setF] = useState({ title: "", description: "", location: "", startsAt: "", endsAt: "", capacity: "", registrationOpen: false });
+  return (
+    <form style={css.card} onSubmit={(e) => {
+      e.preventDefault();
+      onCreate({ title: f.title, description: f.description, location: f.location, startsAt: new Date(f.startsAt).toISOString(),
+        endsAt: f.endsAt ? new Date(f.endsAt).toISOString() : null, capacity: f.capacity ? Number(f.capacity) : null, registrationOpen: f.registrationOpen, status: "draft" });
+      setF({ title: "", description: "", location: "", startsAt: "", endsAt: "", capacity: "", registrationOpen: false });
+    }}>
+      <h2>Nouvel événement</h2>
+      <input style={css.input} placeholder="Titre" value={f.title} maxLength={200} onChange={(e) => setF({ ...f, title: e.target.value })} required aria-label="Titre de l'événement" />
+      <textarea style={{ ...css.input, minHeight: 70 }} placeholder="Description" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} aria-label="Description de l'événement" />
+      <input style={css.input} placeholder="Lieu" value={f.location} maxLength={300} onChange={(e) => setF({ ...f, location: e.target.value })} aria-label="Lieu" />
+      <label>Début <input style={{ ...css.input, width: "auto" }} type="datetime-local" value={f.startsAt} onChange={(e) => setF({ ...f, startsAt: e.target.value })} required /></label>{" "}
+      <label>Fin <input style={{ ...css.input, width: "auto" }} type="datetime-local" value={f.endsAt} onChange={(e) => setF({ ...f, endsAt: e.target.value })} /></label>{" "}
+      <label>Places <input style={{ ...css.input, width: 110 }} type="number" min={1} placeholder="illimité" value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value })} /></label>
+      <p><label><input type="checkbox" checked={f.registrationOpen} onChange={(e) => setF({ ...f, registrationOpen: e.target.checked })} /> Ouvrir les inscriptions</label></p>
+      <button style={css.btn} type="submit">Enregistrer en brouillon</button>
+    </form>
+  );
+}
+
+function GroupForm({ onCreate }: { onCreate: (b: object) => void }) {
+  const [f, setF] = useState({ name: "", kind: "group", description: "", schedule: "", location: "", contact: "" });
+  return (
+    <form style={css.card} onSubmit={(e) => { e.preventDefault(); onCreate({ ...f, status: "draft" }); setF({ name: "", kind: "group", description: "", schedule: "", location: "", contact: "" }); }}>
+      <h2>Nouveau groupe ou ministère</h2>
+      <input style={css.input} placeholder="Nom" value={f.name} maxLength={150} onChange={(e) => setF({ ...f, name: e.target.value })} required aria-label="Nom du groupe" />
+      <label>Type <select style={{ ...css.input, width: "auto" }} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="group">Groupe</option><option value="ministry">Ministère</option></select></label>
+      <textarea style={{ ...css.input, minHeight: 70 }} placeholder="Description" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} aria-label="Description du groupe" />
+      <input style={css.input} placeholder="Horaire (ex. Jeudi 18 h 30)" value={f.schedule} maxLength={300} onChange={(e) => setF({ ...f, schedule: e.target.value })} aria-label="Horaire" />
+      <input style={css.input} placeholder="Lieu" value={f.location} maxLength={300} onChange={(e) => setF({ ...f, location: e.target.value })} aria-label="Lieu du groupe" />
+      <input style={css.input} placeholder="Contact public (choisi par l'église)" value={f.contact} maxLength={300} onChange={(e) => setF({ ...f, contact: e.target.value })} aria-label="Contact" />
+      <button style={css.btn} type="submit">Enregistrer en brouillon</button>
+    </form>
   );
 }
