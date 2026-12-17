@@ -17,3 +17,6 @@ GoogleService-Info.plist
 .flutter-plugins*
 .DS_Store
 *.log
+
+next-env.d.ts
+*.tsbuildinfo

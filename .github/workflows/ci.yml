@@ -34,3 +34,6 @@ jobs:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm --filter @jc-tv/database test
+      - run: pnpm --filter @jc-tv/admin typecheck
+      - run: pnpm --filter @jc-tv/admin test
+      - run: pnpm --filter @jc-tv/admin build

@@ -12,3 +12,8 @@
 ## ADR-003 — Migrations SQL d'abord (2026-12-17)
 **Décision :** migrations en SQL pur (le RLS n'est pas exprimable proprement par un ORM) avec un exécuteur maison à somme de contrôle. Un ORM/constructeur typé (Drizzle) sera ajouté au Lot 3 pour les requêtes de l'API, sans gérer les migrations.
 **Pourquoi :** contrôle total du RLS et des contraintes ; pas de dépendance lourde.
+
+## ADR-004 — Authentification maison minimale (2026-12-17)
+**Décision :** e-mail + mot de passe (scrypt du module `crypto` de Node, N=2^15), sessions opaques en base (jeton aléatoire 256 bits, seul le hash SHA-256 est stocké), cookie HttpOnly/SameSite=Lax pour le web, jeton Bearer pour le mobile. Inscription **uniquement sur invitation**.
+**Pourquoi :** pas de service externe payant ; scrypt est éprouvé et sans dépendance native. Argon2 était proposé : écart signalé, réversible (le format de hash est versionné dans la chaîne stockée).
+**Conséquences :** pas encore de récupération de mot de passe ni d'envoi d'e-mail (lot Notifications) ; le jeton d'invitation est renvoyé en clair uniquement hors production.

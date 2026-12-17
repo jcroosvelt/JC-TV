@@ -1,0 +1,34 @@
+import pg from "pg";
+
+let pool: pg.Pool | undefined;
+export function getPool(url = process.env.DATABASE_URL): pg.Pool {
+  if (pool) return pool;
+  if (!url) throw new Error("DATABASE_URL manquant");
+  return (pool = new pg.Pool({ connectionString: url, max: 5 }));
+}
+export function setPool(p: pg.Pool) { pool = p; }
+
+export type Tx = pg.PoolClient;
+
+/** Transaction exécutée avec le rôle applicatif (soumis au RLS) et le contexte d'église posé par le serveur. */
+export async function withChurch<T>(churchId: string | null, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const tx = await getPool().connect();
+  try {
+    await tx.query("BEGIN");
+    await tx.query("SET LOCAL ROLE app_user");
+    if (churchId) await tx.query("SELECT set_config('app.church_id', $1, true)", [churchId]);
+    const out = await fn(tx);
+    await tx.query("COMMIT");
+    return out;
+  } catch (e) {
+    await tx.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    tx.release();
+  }
+}
+
+export async function resolveChurchId(slug: string): Promise<string | null> {
+  return withChurch(null, async (tx) =>
+    (await tx.query("SELECT church_id_by_slug($1) AS id", [slug])).rows[0]?.id ?? null);
+}
