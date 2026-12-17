@@ -41,3 +41,13 @@
 - Fonctions à prévoir dès maintenant : suppression de compte et des données **depuis l'application**, politique de confidentialité par église, modération des contenus générés par les utilisateurs (chat), identifiant d'application unique par église.
 - Notifications push : Firebase/APNs redeviennent utilisables (comptes requis).
 - Comptes à ouvrir par le commanditaire ou par chaque église : Google Play Console, Apple Developer. Je ne peux pas les créer.
+
+## ADR-007 — Direct depuis le tableau de bord : Cloudflare Stream (2026-12-17)
+**Décision :** le commanditaire veut émettre la caméra directement depuis le tableau de bord. Fournisseur retenu : **Cloudflare Stream (Live)** (envoi WebRTC depuis le navigateur, lecture HLS, replay enregistré). YouTube Live reste une option gratuite par église.
+**Statut :** non commencé (Lot 9). Aucune intégration réalisée, aucun compte créé.
+**À vérifier avant le Lot 9 :** tarifs actuels (facturation à la minute regardée), limites de qualité et de durée, droits d'envoi WebRTC depuis navigateur, accès réseau de l'environnement de développement à Cloudflare (non autorisé aujourd'hui), budget mensuel par église accepté par le commanditaire.
+
+## ADR-008 — Fabrication d'une application par église (2026-12-17)
+**Décision :** une seule base de code Flutter. Ce qui change à la compilation est réduit au minimum, décrit dans `churches/<slug>/church.json` : nom affiché, identifiant d'application, adresse du serveur. Tout le reste (thème, langues, rubriques, contenu) est lu au démarrage depuis `/api/config` et se modifie sans recompiler. Le script `scripts/build-church-app.sh` fabrique l'APK (ou l'AAB pour Google Play) et une somme de contrôle.
+**Pourquoi :** ajouter une église = un dossier + une entrée en base ; une correction profite à toutes les apps ; pas de « flavors » Gradle à maintenir.
+**Conséquences :** une clé de signature **par église** (script fourni, stockée hors dépôt) afin que chaque église puisse posséder sa fiche de boutique (voir ADR-006). Icône et écran de démarrage par église : **non faits** (Lot 6 bis).

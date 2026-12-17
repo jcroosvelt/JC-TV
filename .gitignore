@@ -20,3 +20,7 @@ GoogleService-Info.plist
 
 next-env.d.ts
 *.tsbuildinfo
+
+dist/
+build/
+.flutter-plugins-dependencies

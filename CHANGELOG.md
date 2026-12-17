@@ -2,6 +2,7 @@
 
 ## [Non publié]
 ### Ajouté
+- Lot 6 : application Flutter (thème dynamique, langues fr/ht/en, navigation filtrée par modules, connexion, annonces, cache de configuration hors ligne), identité Android par église, scripts build-church-app.sh et new-church-keystore.sh, dossier churches/ ; 22 tests ; ADR-007 et ADR-008.
 - Lot 5 : route publique /api/config, réglages de l'église (thème, langues, modules, contact), annonces (brouillon/publié/archivé), tableau de bord web (connexion, annonces, réglages) ; migration 0003 ; 12 tests.
 - Lot 3 : authentification (login, sessions, déconnexion), invitations, permissions serveur, verrouillage anti-force-brute, CSRF, audit ; migration 0002 ; script create-admin ; 17 tests.
 - Lot 2 : migration initiale (églises, paramètres, utilisateurs, rôles, permissions, adhésions, audit), RLS forcé, exécuteur de migrations, seed fictif, 7 tests d'isolation.

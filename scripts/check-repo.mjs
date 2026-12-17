@@ -5,7 +5,7 @@ import { execSync } from "node:child_process";
 const required = [
   "MASTER_PROMPT.md", "PROJECT_STATUS.md", "CHANGELOG.md", "README.md", ".env.example",
   "docs/ARCHITECTURE.md", "docs/SECURITY.md", "docs/DEPLOYMENT.md", "docs/DECISIONS.md",
-  "apps/mobile/README.md", "database/migrations/0001_base.sql", "apps/admin/README.md", "database/README.md",
+  "apps/mobile/README.md", "churches/README.md", "scripts/build-church-app.sh", "database/migrations/0001_base.sql", "apps/admin/README.md", "database/README.md",
 ];
 const missing = required.filter((f) => !existsSync(f));
 if (missing.length) { console.error("Fichiers manquants :", missing.join(", ")); process.exit(1); }

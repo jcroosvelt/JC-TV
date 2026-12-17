@@ -1,0 +1,6 @@
+{
+  "slug": "demo",
+  "appName": "Église Démo",
+  "applicationId": "online.jcmultimedia.demo",
+  "apiBaseUrl": "https://demo.example.invalid"
+}

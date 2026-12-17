@@ -1,7 +1,7 @@
 # État du projet
 
 **Dernière mise à jour :** 2026-12-17
-**Phase :** Lot 5 — Tableau de bord d'église (livré, à valider)
+**Phase :** Lot 6 — Socle Flutter (livré sauf APK, à valider)
 
 ## Lots
 | Lot | Intitulé | État |
@@ -12,7 +12,8 @@
 | 3 | Authentification et rôles | Terminé (17 tests) |
 | 4 | Plateforme centrale JC Multimedia | Reporté (une instance par église pour l'instant) |
 | 5 | Tableau de bord d'église (réglages, annonces, /api/config) | Livré, à valider (12 tests + essai navigateur) |
-| 6–15 | Voir MASTER_PROMPT §12 | À faire |
+| 6 | Socle mobile Flutter + fabrication par église | Code livré, 22 tests Flutter passent ; fabrication d'APK en cours de vérification |
+| 7–15 | Voir MASTER_PROMPT §12 | À faire |
 
 ## Décisions confirmées
 - Une application par église, code commun réutilisable (ADR-001).
@@ -21,12 +22,16 @@
 - Tableau de bord web par église, installable sur ordinateur ; pilote les directs (ADR-005).
 - Textes bibliques : source interchangeable, licence enregistrée par traduction (ADR-002).
 
+## Règles de travail
+- Chaque modification est poussée sur la branche de travail ET sur `main` (consigne du commanditaire).
+
 ## Points ouverts
+- Direct depuis le tableau de bord : Cloudflare Stream retenu (ADR-007), à chiffrer et vérifier avant le Lot 9.
 - Envoi d'e-mails (invitations, mot de passe oublié) : fournisseur à choisir (lot Notifications). Pour l'instant l'invitation se transmet à la main.
 - Comptes à créer par le commanditaire : Neon, Vercel (déploiement). Google Play Console et Apple Developer (voir ADR-006) quand on approchera de la publication.
 - Clé de signature APK : à générer et conserver hors dépôt avant la première distribution.
 - Source des textes bibliques et chants : à trancher au Lot 7 (domaine public vs licence).
-- Flutter non installé dans l'environnement de développement : à installer avant le Lot 6.
+- Outils installés dans l'environnement de dev (hors dépôt) : Flutter 3.50.3, SDK Android 35 dans /opt/tools. À réinstaller si la session est recréée.
 
 ## Commandes utiles
 - `pnpm install` puis `pnpm check` : vérifie structure et secrets.

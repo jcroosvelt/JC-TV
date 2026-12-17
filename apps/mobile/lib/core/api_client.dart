@@ -1,0 +1,65 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+class ApiException implements Exception {
+  final int? status;
+  final String message;
+  const ApiException(this.message, {this.status});
+  bool get isNetwork => status == null;
+  @override
+  String toString() => 'ApiException($status, $message)';
+}
+
+/// Client unique de l'API de l'église. Le jeton n'est jamais journalisé.
+class ApiClient {
+  final String baseUrl;
+  final http.Client _http;
+  String? token;
+
+  ApiClient({required this.baseUrl, http.Client? client}) : _http = client ?? http.Client();
+
+  Uri _uri(String path) => Uri.parse(baseUrl).resolve(path);
+  Map<String, String> get _headers => {
+        'content-type': 'application/json',
+        if (token != null) 'authorization': 'Bearer $token',
+      };
+
+  Future<dynamic> _send(Future<http.Response> Function() call) async {
+    final http.Response r;
+    try {
+      r = await call().timeout(const Duration(seconds: 15));
+    } catch (_) {
+      throw const ApiException('network');
+    }
+    dynamic body;
+    try {
+      body = r.body.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
+    } catch (_) {
+      body = null;
+    }
+    if (r.statusCode >= 400) {
+      final msg = body is Map && body['error'] is String ? body['error'] as String : 'error';
+      throw ApiException(msg, status: r.statusCode);
+    }
+    return body;
+  }
+
+  Future<Map<String, dynamic>> getConfig() async =>
+      (await _send(() => _http.get(_uri('/api/config'), headers: _headers))) as Map<String, dynamic>;
+
+  Future<String> login(String email, String password) async {
+    final b = await _send(() => _http.post(_uri('/api/auth/login'),
+        headers: _headers, body: jsonEncode({'email': email, 'password': password, 'client': 'mobile'})));
+    return (b as Map)['token'] as String;
+  }
+
+  Future<Map<String, dynamic>> me() async =>
+      (await _send(() => _http.get(_uri('/api/auth/me'), headers: _headers))) as Map<String, dynamic>;
+
+  Future<void> logout() async {
+    await _send(() => _http.post(_uri('/api/auth/logout'), headers: _headers, body: '{}'));
+  }
+
+  Future<List<Map<String, dynamic>>> announcements() async =>
+      ((await _send(() => _http.get(_uri('/api/announcements'), headers: _headers))) as List).cast<Map<String, dynamic>>();
+}
