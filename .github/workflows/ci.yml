@@ -37,3 +37,17 @@ jobs:
       - run: pnpm --filter @jc-tv/admin typecheck
       - run: pnpm --filter @jc-tv/admin test
       - run: pnpm --filter @jc-tv/admin build
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+      - run: flutter pub get
+        working-directory: apps/mobile
+      - run: flutter analyze
+        working-directory: apps/mobile
+      - run: flutter test
+        working-directory: apps/mobile

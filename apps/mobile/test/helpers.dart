@@ -12,6 +12,10 @@ Map<String, dynamic> cfgJson({List<String> modules = const ['home', 'live', 'pra
     };
 
 /// Faux serveur : reproduit le contrat de l'API du Lot 3/5.
+const _reading = {'date': '2026-12-20', 'reference': 'Jean 3, 16-18', 'translation': 'Crampon 1923', 'source': 'Domaine public',
+  'body': 'Car Dieu a tant aimé le monde.', 'meditation': 'L\'amour d\'abord.', 'commentary': 'Une note.', 'commentaryAuthor': 'Père Jean', 'status': 'published'};
+const _prayer = {'date': '2026-12-20', 'title': 'Prière du matin', 'body': 'Seigneur, merci.', 'status': 'published'};
+
 MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map<String, dynamic>>? anns, List<String>? log}) {
   return MockClient((req) async {
     log?.add('${req.method} ${req.url.path}');
@@ -27,6 +31,10 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
       case 'GET /api/auth/me': return authed ? j({'user': {'displayName': 'Marie'}, 'role': 'member', 'permissions': []}) : j({'error': 'x'}, 401);
       case 'GET /api/announcements':
         return authed ? j(anns ?? [{'id': '1', 'title': 'Culte dimanche', 'body': 'À 9h', 'urgent': true}]) : j({'error': 'x'}, 401);
+      case 'GET /api/daily':
+        if (!authed) return j({'error': 'x'}, 401);
+        final d = req.url.queryParameters['date'] ?? '2026-12-20';
+        return j(d == '2026-12-20' ? {'date': d, 'reading': _reading, 'prayer': _prayer} : {'date': d, 'reading': null, 'prayer': null});
       case 'POST /api/auth/logout': return j({'ok': true});
     }
     return j({'error': 'inconnu'}, 404);

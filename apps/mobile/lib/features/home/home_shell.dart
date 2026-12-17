@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
+import '../daily/prayer_page.dart';
 import 'announcements_page.dart';
 
 class _Tab {
@@ -56,6 +57,7 @@ class _HomeShellState extends State<HomeShell> {
       ),
       body: switch (current.key) {
         'home' => const AnnouncementsPage(),
+        'prayer' => const PrayerPage(),
         'profile' => _ProfilePage(),
         _ => Center(child: Text(t('comingSoon'))),
       },

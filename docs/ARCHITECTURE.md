@@ -20,3 +20,9 @@ Voir MASTER_PROMPT §6.
 - `PUT /api/admin/settings` (church.manage) : validation stricte (couleurs #RRGGBB, modules et langues en liste blanche, https pour les liens).
 - `GET/POST /api/announcements`, `PATCH /api/announcements/:id` : les membres voient le publié ; content.write voit tout.
 - Interface : `/login`, `/dashboard`.
+
+## Implémenté (Lot 7)
+- Tables `daily_readings` et `daily_prayers` (une par jour et par église, RLS). Brouillon/publié.
+- `GET /api/daily?date=AAAA-MM-JJ` (session requise ; sans date = aujourd'hui dans le fuseau de l'église ; publié uniquement).
+- `GET /api/admin/daily?from&to`, `PUT /api/admin/daily/reading/:date`, `PUT /api/admin/daily/prayer/:date` (content.write).
+- Mobile : `ReadingSection` (accueil, si module `reading`), `PrayerPage` (rubrique `prayer`), navigation jour par jour.

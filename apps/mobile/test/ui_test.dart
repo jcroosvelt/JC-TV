@@ -12,6 +12,7 @@ Future<AppState> boot(WidgetTester tester, {Map<String, dynamic>? cfg}) async {
 }
 
 void main() {
+  dailyTests();
   testWidgets('affiche la connexion avec le nom de l\'église', (t) async {
     await boot(t);
     expect(find.text('Église Test'), findsOneWidget);
@@ -86,5 +87,51 @@ void main() {
     await t.tap(find.text('Se déconnecter'));
     await t.pumpAndSettle();
     expect(find.text('Se connecter'), findsOneWidget);
+  });
+}
+
+Map<String, dynamic> readingCfg() => cfgJson(modules: ['home', 'reading', 'prayer']);
+
+void dailyTests() {
+  testWidgets('accueil : lecture du jour avec traduction, source, méditation et auteur du commentaire', (t) async {
+    final s = await boot(t, cfg: readingCfg());
+    await s.signIn('a@b.c', 'bon-mot-de-passe');
+    await t.pumpAndSettle();
+    expect(find.text('Lecture du jour'), findsOneWidget);
+    expect(find.text('Jean 3, 16-18'), findsOneWidget);
+    expect(find.textContaining('Crampon 1923'), findsOneWidget);
+    expect(find.textContaining('Domaine public'), findsOneWidget);
+    expect(find.text('Méditation'), findsOneWidget);
+    expect(find.textContaining('par Père Jean'), findsOneWidget);
+  });
+
+  testWidgets('navigation vers un jour sans lecture : message explicite', (t) async {
+    final s = await boot(t, cfg: readingCfg());
+    await s.signIn('a@b.c', 'bon-mot-de-passe');
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Jour suivant'));
+    await t.pumpAndSettle();
+    expect(find.text('Pas de lecture pour ce jour.'), findsOneWidget);
+    expect(find.text('2026-12-21'), findsOneWidget);
+    await t.tap(find.byTooltip('Jour précédent'));
+    await t.pumpAndSettle();
+    expect(find.text('Jean 3, 16-18'), findsOneWidget);
+  });
+
+  testWidgets('rubrique Prière : prière du jour affichée', (t) async {
+    final s = await boot(t, cfg: readingCfg());
+    await s.signIn('a@b.c', 'bon-mot-de-passe');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Prière'));
+    await t.pumpAndSettle();
+    expect(find.text('Prière du matin'), findsOneWidget);
+    expect(find.text('Seigneur, merci.'), findsOneWidget);
+  });
+
+  testWidgets('sans le module lecture, aucune carte de lecture sur l\'accueil', (t) async {
+    final s = await boot(t, cfg: cfgJson(modules: ['home']));
+    await s.signIn('a@b.c', 'bon-mot-de-passe');
+    await t.pumpAndSettle();
+    expect(find.text('Lecture du jour'), findsNothing);
   });
 }

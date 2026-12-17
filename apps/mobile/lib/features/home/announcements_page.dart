@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
+import '../daily/reading_section.dart';
 
 class AnnouncementsPage extends StatefulWidget {
   const AnnouncementsPage({super.key});
@@ -13,7 +14,11 @@ class _AnnouncementsPageState extends State<AnnouncementsPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<AppState>().loadAnnouncements());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final s = context.read<AppState>();
+      s.loadAnnouncements();
+      if (s.config.modules.contains('reading') && s.daily == null) s.loadDaily();
+    });
   }
 
   @override
@@ -23,6 +28,7 @@ class _AnnouncementsPageState extends State<AnnouncementsPage> {
     return RefreshIndicator(
       onRefresh: s.loadAnnouncements,
       child: ListView(padding: const EdgeInsets.all(16), children: [
+        if (s.config.modules.contains('reading')) ...[const ReadingSection(), const SizedBox(height: 16)],
         Text(t('announcements'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
         if (s.announcementsOffline)

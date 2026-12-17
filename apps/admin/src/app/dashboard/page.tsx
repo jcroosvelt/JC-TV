@@ -39,6 +39,7 @@ export default function Dashboard() {
       {err && <div role="alert" style={css.err}>{err}</div>}
       {msg && <div role="status" style={{ color: "#1b6e3a", marginBottom: 12 }}>{msg}</div>}
 
+      {can("content.write") && <DailyForm onSave={(kind, date, b) => run(() => api(`/api/admin/daily/${kind}/${date}`, { method: "PUT", body: JSON.stringify(b) }), kind === "reading" ? "Lecture enregistrée." : "Prière enregistrée.")} />}
       {can("content.write") && <AnnouncementForm onCreate={(b) => run(() => api("/api/announcements", { method: "POST", body: JSON.stringify(b) }), "Annonce enregistrée.")} />}
       <section style={css.card}>
         <h2>Annonces</h2>
@@ -89,5 +90,38 @@ function SettingsForm({ cfg, onSave }: { cfg: Cfg; onSave: (b: object) => void }
       </fieldset>
       <button style={css.btn} type="submit" disabled={mods.length === 0}>Enregistrer</button>
     </form>
+  );
+}
+
+function DailyForm({ onSave }: { onSave: (kind: "reading" | "prayer", date: string, body: object) => void }) {
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [r, setR] = useState({ reference: "", translation: "", source: "", body: "", meditation: "", commentary: "", commentaryAuthor: "" });
+  const [p, setP] = useState({ title: "", body: "" });
+  const [publish, setPublish] = useState(false);
+  const status = publish ? "published" : "draft";
+  const set = (k: keyof typeof r) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setR({ ...r, [k]: e.target.value });
+  return (
+    <section style={css.card}>
+      <h2>Lecture et prière du jour</h2>
+      <label>Date <input style={{ ...css.input, width: "auto" }} type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></label>
+      <form onSubmit={(e) => { e.preventDefault(); onSave("reading", date, { ...r, status }); }}>
+        <h3>Lecture biblique</h3>
+        <input style={css.input} placeholder="Référence (ex. Jean 3, 16-18)" value={r.reference} onChange={set("reference")} required aria-label="Référence" />
+        <input style={css.input} placeholder="Traduction (obligatoire)" value={r.translation} onChange={set("translation")} required aria-label="Traduction" />
+        <input style={css.input} placeholder="Source / licence du texte (obligatoire)" value={r.source} onChange={set("source")} required aria-label="Source" />
+        <textarea style={{ ...css.input, minHeight: 110 }} placeholder="Texte de la lecture" value={r.body} onChange={set("body")} required aria-label="Texte de la lecture" />
+        <textarea style={{ ...css.input, minHeight: 70 }} placeholder="Méditation" value={r.meditation} onChange={set("meditation")} aria-label="Méditation" />
+        <textarea style={{ ...css.input, minHeight: 70 }} placeholder="Commentaire pastoral" value={r.commentary} onChange={set("commentary")} aria-label="Commentaire" />
+        <input style={css.input} placeholder="Auteur du commentaire" value={r.commentaryAuthor} onChange={set("commentaryAuthor")} aria-label="Auteur du commentaire" />
+        <button style={css.btn} type="submit">Enregistrer la lecture</button>
+      </form>
+      <form onSubmit={(e) => { e.preventDefault(); onSave("prayer", date, { ...p, status }); }} style={{ marginTop: 20 }}>
+        <h3>Prière du jour</h3>
+        <input style={css.input} placeholder="Titre" value={p.title} onChange={(e) => setP({ ...p, title: e.target.value })} required aria-label="Titre de la prière" />
+        <textarea style={{ ...css.input, minHeight: 90 }} placeholder="Texte de la prière" value={p.body} onChange={(e) => setP({ ...p, body: e.target.value })} required aria-label="Texte de la prière" />
+        <button style={css.btn} type="submit">Enregistrer la prière</button>
+      </form>
+      <p><label><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /> Publier (visible dans l'application) — sinon enregistré en brouillon</label></p>
+    </section>
   );
 }

@@ -60,6 +60,9 @@ class ApiClient {
     await _send(() => _http.post(_uri('/api/auth/logout'), headers: _headers, body: '{}'));
   }
 
+  Future<Map<String, dynamic>> daily([String? date]) async => (await _send(() =>
+      _http.get(_uri('/api/daily${date == null ? '' : '?date=$date'}'), headers: _headers))) as Map<String, dynamic>;
+
   Future<List<Map<String, dynamic>>> announcements() async =>
       ((await _send(() => _http.get(_uri('/api/announcements'), headers: _headers))) as List).cast<Map<String, dynamic>>();
 }

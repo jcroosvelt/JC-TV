@@ -1,0 +1,43 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import '../../core/app_state.dart';
+import '../../core/strings.dart';
+import 'day_nav.dart';
+
+class PrayerPage extends StatefulWidget {
+  const PrayerPage({super.key});
+  @override
+  State<PrayerPage> createState() => _PrayerPageState();
+}
+
+class _PrayerPageState extends State<PrayerPage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final s = context.read<AppState>();
+      if (s.daily == null) s.loadDaily();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final t = Strings(s.lang);
+    final p = (s.daily?['prayer'] as Map?)?.cast<String, dynamic>();
+    final th = Theme.of(context).textTheme;
+    return RefreshIndicator(
+      onRefresh: () => s.loadDaily(s.daily?['date'] as String?),
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        Text(t('prayerOfDay'), style: th.headlineSmall),
+        const DayNav(),
+        if (s.dailyOffline) Text(t('networkError'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        if (p == null && !s.dailyOffline) Text(t('noPrayer')) else if (p != null) ...[
+          Text(p['title'] as String, style: th.titleMedium),
+          const SizedBox(height: 8),
+          Text(p['body'] as String),
+        ],
+      ]),
+    );
+  }
+}

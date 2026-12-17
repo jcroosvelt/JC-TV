@@ -1,7 +1,7 @@
 # État du projet
 
 **Dernière mise à jour :** 2026-12-17
-**Phase :** Lot 6 — Socle Flutter (livré, à valider)
+**Phase :** Lot 7 — Accueil et contenus essentiels (livré, à valider)
 
 ## Lots
 | Lot | Intitulé | État |
@@ -13,7 +13,8 @@
 | 4 | Plateforme centrale JC Multimedia | Reporté (une instance par église pour l'instant) |
 | 5 | Tableau de bord d'église (réglages, annonces, /api/config) | Livré, à valider (12 tests + essai navigateur) |
 | 6 | Socle mobile Flutter + fabrication par église | Livré : 22 tests Flutter, APK de 29,8 Mo (ARM 32+64, Android 7.0+, ADR-009) fabriquée et vérifiée (identifiant, nom, permission réseau, signature par clé d'église). Non testée sur un téléphone/émulateur |
-| 7–15 | Voir MASTER_PROMPT §12 | À faire |
+| 7 | Lecture du jour, méditation, commentaire, prière du jour | Livré : 12 tests serveur + 6 tests Flutter ; APK toujours 29,9 Mo. Annonces/actualités déjà au Lot 5 |
+| 8–15 | Voir MASTER_PROMPT §12 | À faire |
 
 ## Décisions confirmées
 - Une application par église, code commun réutilisable (ADR-001).
@@ -26,6 +27,9 @@
 - Chaque modification est poussée sur la branche de travail ET sur `main` (consigne du commanditaire).
 
 ## Points ouverts
+- Textes bibliques : l'église saisit elle-même texte, traduction et source (obligatoires). Aucun texte biblique n'est embarqué. Bible catholique complète intégrée : à décider (domaine public vs licence).
+- Pas d'import en lot ni de planification automatique des lectures : saisie jour par jour (à améliorer si besoin).
+- La CI Flutter (GitHub Actions) vient d'être ajoutée et n'a PAS encore tourné.
 - L'APK n'a jamais été lancée sur un appareil ou un émulateur (pas disponible ici) : test sur un vrai téléphone à faire par le commanditaire.
 - Icône et écran de démarrage par église : non faits (lot 6 bis).
 - Direct depuis le tableau de bord : Cloudflare Stream retenu (ADR-007), à chiffrer et vérifier avant le Lot 9.

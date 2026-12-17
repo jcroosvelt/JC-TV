@@ -19,6 +19,8 @@ class AppState extends ChangeNotifier {
   List<Map<String, dynamic>> announcements = [];
   bool announcementsOffline = false;
   String lang = 'fr';
+  Map<String, dynamic>? daily; // {date, reading, prayer} pour le jour affiché
+  bool dailyOffline = false;
 
   Future<void> start() async {
     await _loadConfig();
@@ -84,8 +86,31 @@ class AppState extends ChangeNotifier {
     api.token = null;
     me = null;
     announcements = [];
+    daily = null;
     auth = AuthStatus.signedOut;
     notifyListeners();
+  }
+
+  /// Charge la lecture et la prière d'un jour (AAAA-MM-JJ) ; sans date : aujourd'hui selon le fuseau de l'église.
+  Future<void> loadDaily([String? date]) async {
+    try {
+      daily = await api.daily(date);
+      dailyOffline = false;
+    } on ApiException catch (e) {
+      if (e.status == 401) {
+        await signOut();
+        return;
+      }
+      dailyOffline = true;
+    }
+    notifyListeners();
+  }
+
+  /// Jour voisin du jour affiché (delta = -1 ou +1), calculé sur la date ISO sans fuseau.
+  static String shiftDate(String iso, int delta) {
+    final d = DateTime.utc(int.parse(iso.substring(0, 4)), int.parse(iso.substring(5, 7)), int.parse(iso.substring(8, 10)))
+        .add(Duration(days: delta));
+    return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
   Future<void> loadAnnouncements() async {

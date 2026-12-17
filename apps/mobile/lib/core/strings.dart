@@ -6,6 +6,7 @@ class Strings {
 
   static const _t = <String, Map<String, String>>{
     'fr': {
+      'readingOfDay': 'Lecture du jour', 'prayerOfDay': 'Prière du jour', 'meditation': 'Méditation', 'commentary': 'Commentaire', 'by': 'par', 'translationLabel': 'Traduction', 'sourceLabel': 'Source', 'noReading': 'Pas de lecture pour ce jour.', 'noPrayer': 'Pas de prière pour ce jour.', 'previousDay': 'Jour précédent', 'nextDay': 'Jour suivant', 'today': 'Aujourd\'hui',
       'home': 'Accueil', 'live': 'Direct', 'prayer': 'Prière', 'activities': 'Activités', 'profile': 'Profil',
       'announcements': 'Annonces', 'noAnnouncements': 'Aucune annonce pour le moment.',
       'urgent': 'Urgent', 'signIn': 'Se connecter', 'email': 'Adresse e-mail', 'password': 'Mot de passe',
@@ -15,6 +16,7 @@ class Strings {
       'signedInAs': 'Connecté :', 'required': 'Champ obligatoire',
     },
     'en': {
+      'readingOfDay': 'Reading of the day', 'prayerOfDay': 'Prayer of the day', 'meditation': 'Meditation', 'commentary': 'Commentary', 'by': 'by', 'translationLabel': 'Translation', 'sourceLabel': 'Source', 'noReading': 'No reading for this day.', 'noPrayer': 'No prayer for this day.', 'previousDay': 'Previous day', 'nextDay': 'Next day', 'today': 'Today',
       'home': 'Home', 'live': 'Live', 'prayer': 'Prayer', 'activities': 'Activities', 'profile': 'Profile',
       'announcements': 'Announcements', 'noAnnouncements': 'No announcements yet.',
       'urgent': 'Urgent', 'signIn': 'Sign in', 'email': 'Email', 'password': 'Password',
@@ -24,6 +26,7 @@ class Strings {
       'signedInAs': 'Signed in:', 'required': 'Required field',
     },
     'ht': {
+      'readingOfDay': 'Lekti jou a', 'prayerOfDay': 'Lapriyè jou a', 'meditation': 'Meditasyon', 'commentary': 'Kòmantè', 'by': 'pa', 'translationLabel': 'Tradiksyon', 'sourceLabel': 'Sous', 'noReading': 'Pa gen lekti pou jou sa a.', 'noPrayer': 'Pa gen lapriyè pou jou sa a.', 'previousDay': 'Jou anvan', 'nextDay': 'Jou apre', 'today': 'Jodi a',
       'home': 'Akèy', 'live': 'An dirèk', 'prayer': 'Lapriyè', 'activities': 'Aktivite', 'profile': 'Pwofil',
       'announcements': 'Anons', 'noAnnouncements': 'Pa gen anons pou kounye a.',
       'urgent': 'Ijan', 'signIn': 'Konekte', 'email': 'Adrès imèl', 'password': 'Modpas',

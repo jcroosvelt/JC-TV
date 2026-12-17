@@ -38,7 +38,7 @@ void main() {
       final fr = const Strings('fr');
       for (final l in Strings.supported) {
         final t = Strings(l);
-        for (final k in ['home', 'live', 'signIn', 'networkError', 'comingSoon', 'required']) {
+        for (final k in ['home', 'live', 'signIn', 'networkError', 'comingSoon', 'required', 'readingOfDay', 'prayerOfDay', 'noReading', 'previousDay', 'commentary']) {
           expect(t(k), isNot(k), reason: '$l manque $k');
         }
         expect(fr('home'), isNotEmpty);
@@ -110,6 +110,26 @@ void main() {
       await down.loadAnnouncements();
       expect(down.announcementsOffline, true);
       expect(down.announcements, isNotEmpty);
+    });
+    test('shiftDate gère changements de mois, d\'année et années bissextiles', () {
+      expect(AppState.shiftDate('2026-12-31', 1), '2027-01-01');
+      expect(AppState.shiftDate('2027-01-01', -1), '2026-12-31');
+      expect(AppState.shiftDate('2028-02-28', 1), '2028-02-29');
+      expect(AppState.shiftDate('2026-03-01', -1), '2026-02-28');
+    });
+    test('loadDaily charge un jour, puis marque hors ligne sans effacer l\'affichage', () async {
+      final s = makeState();
+      await s.start();
+      await s.signIn('a@b.c', 'bon-mot-de-passe');
+      await s.loadDaily();
+      expect((s.daily!['reading'] as Map)['reference'], 'Jean 3, 16-18');
+      await s.loadDaily('2026-12-21');
+      expect(s.daily!['reading'], isNull);
+      final off = makeState(server: fakeServer(down: true));
+      off.daily = s.daily;
+      await off.loadDaily();
+      expect(off.dailyOffline, true);
+      expect(off.daily, isNotNull);
     });
     test('changement de langue limité aux langues de l\'église', () async {
       final s = makeState();
