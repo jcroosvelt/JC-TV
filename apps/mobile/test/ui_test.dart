@@ -57,15 +57,6 @@ void main() {
     expect(find.text('Prière'), findsNothing);
   });
 
-  testWidgets('rubrique non encore construite : message « bientôt »', (t) async {
-    final s = await boot(t);
-    await s.signIn('a@b.c', 'bon-mot-de-passe');
-    await t.pumpAndSettle();
-    await t.tap(find.text('Direct'));
-    await t.pumpAndSettle();
-    expect(find.text('Cette rubrique arrive bientôt.'), findsOneWidget);
-  });
-
   testWidgets('changement de langue en créole', (t) async {
     final s = await boot(t);
     await s.signIn('a@b.c', 'bon-mot-de-passe');

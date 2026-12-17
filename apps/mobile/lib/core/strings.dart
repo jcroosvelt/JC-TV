@@ -15,6 +15,7 @@ class Strings {
       'networkError': 'Connexion impossible. Vérifiez votre réseau.', 'invalidCreds': 'Identifiants invalides.',
       'comingSoon': 'Cette rubrique arrive bientôt.', 'offlineData': 'Hors ligne — données du',
       'events': 'Événements', 'groups': 'Groupes et ministères', 'noEvents': 'Aucun événement à venir.', 'noGroups': 'Aucun groupe pour le moment.', 'register': 'S\'inscrire', 'unregister': 'Se désinscrire', 'registered': 'Inscrit', 'full': 'Complet', 'cancelled': 'Annulé', 'spotsLeft': 'places restantes', 'registrations': 'inscrits', 'ministry': 'Ministère', 'registrationFailed': 'Inscription impossible.',
+      'liveNow': 'En direct', 'upcoming': 'À venir', 'radio': 'Radio', 'teachings': 'Enseignements', 'noMedia': 'Aucun contenu pour le moment.', 'rightsLabel': 'Droits', 'speakerLabel': 'Orateur', 'play': 'Lire', 'playbackError': 'Lecture impossible. Vérifiez votre réseau.', 'ended': 'Terminé',
       'signedInAs': 'Connecté :', 'required': 'Champ obligatoire',
     },
     'en': {
@@ -27,6 +28,7 @@ class Strings {
       'networkError': 'Cannot connect. Check your network.', 'invalidCreds': 'Invalid credentials.',
       'comingSoon': 'This section is coming soon.', 'offlineData': 'Offline — data from',
       'events': 'Events', 'groups': 'Groups and ministries', 'noEvents': 'No upcoming events.', 'noGroups': 'No groups yet.', 'register': 'Register', 'unregister': 'Cancel registration', 'registered': 'Registered', 'full': 'Full', 'cancelled': 'Cancelled', 'spotsLeft': 'spots left', 'registrations': 'registered', 'ministry': 'Ministry', 'registrationFailed': 'Registration failed.',
+      'liveNow': 'Live now', 'upcoming': 'Upcoming', 'radio': 'Radio', 'teachings': 'Teachings', 'noMedia': 'Nothing here yet.', 'rightsLabel': 'Rights', 'speakerLabel': 'Speaker', 'play': 'Play', 'playbackError': 'Cannot play. Check your network.', 'ended': 'Ended',
       'signedInAs': 'Signed in:', 'required': 'Required field',
     },
     'ht': {
@@ -39,6 +41,7 @@ class Strings {
       'networkError': 'Pa ka konekte. Verifye rezo ou.', 'invalidCreds': 'Idantifyan pa bon.',
       'comingSoon': 'Rubrik sa a ap vini byento.', 'offlineData': 'San entènèt — done yo date',
       'events': 'Evènman', 'groups': 'Gwoup ak ministè', 'noEvents': 'Pa gen evènman k ap vini.', 'noGroups': 'Pa gen gwoup pou kounye a.', 'register': 'Enskri', 'unregister': 'Anile enskripsyon', 'registered': 'Enskri', 'full': 'Konplè', 'cancelled': 'Anile', 'spotsLeft': 'plas ki rete', 'registrations': 'enskri', 'ministry': 'Ministè', 'registrationFailed': 'Enskripsyon pa posib.',
+      'liveNow': 'An dirèk', 'upcoming': 'Pwochen', 'radio': 'Radyo', 'teachings': 'Ansèyman', 'noMedia': 'Pa gen anyen pou kounye a.', 'rightsLabel': 'Dwa', 'speakerLabel': 'Oratè', 'play': 'Jwe', 'playbackError': 'Pa ka jwe. Verifye rezo ou.', 'ended': 'Fini',
       'signedInAs': 'Konekte :', 'required': 'Chan obligatwa',
     },
   };

@@ -25,6 +25,8 @@ class AppState extends ChangeNotifier {
   List<Map<String, dynamic>> events = [];
   List<Map<String, dynamic>> groups = [];
   bool activitiesOffline = false;
+  List<Map<String, dynamic>> media = [];
+  bool mediaOffline = false;
   String? activitiesError;
   String lang = 'fr';
   Map<String, dynamic>? daily; // {date, reading, prayer} pour le jour affiché
@@ -96,6 +98,7 @@ class AppState extends ChangeNotifier {
     announcements = [];
     events = [];
     groups = [];
+    media = [];
     daily = null;
     auth = AuthStatus.signedOut;
     notifyListeners();
@@ -172,5 +175,19 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  Future<void> loadMedia() async {
+    try {
+      media = await api.media();
+      mediaOffline = false;
+    } on ApiException catch (e) {
+      if (e.status == 401) {
+        await signOut();
+        return;
+      }
+      mediaOffline = true;
+    }
+    notifyListeners();
   }
 }

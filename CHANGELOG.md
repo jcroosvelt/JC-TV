@@ -2,6 +2,7 @@
 
 ## [Non publié]
 ### Ajouté
+- Lot 9A : médias (direct, radio, enseignement/replay) avec droits d'usage obligatoires et adresses https uniquement, aucune clé de diffusion en base ; migration 0006 ; API /api/media ; tableau de bord (création, publication, passage en direct / fin de direct) ; onglet Direct de l'app avec lecteur audio/vidéo natif (video_player) ; 12 tests ; APK 31,6 Mo.
 - Lot 8 : événements (brouillon/publié/annulé, lieu, capacité, inscriptions ouvertes/fermées, liste des inscrits tracée dans l'audit) et groupes/ministères ; migration 0005 ; API /api/events, /api/events/:id/register, /api/groups ; formulaires du tableau de bord ; écran mobile Activités ; 17 tests.
 - Base Neon de production `jc-tv` (migrations appliquées, sans donnée de démonstration) et script `create-church` pour créer une vraie église.
 - Bible : canon protestant (66 livres) en plus du catholique (73), plusieurs traductions par application avec sélecteur, champ `"bibles"` dans church.json, validation et copie par build-church-app.sh ; correction du chargement sur plateformes sans isolat (web) ; ADR-010.

@@ -6,14 +6,17 @@ type Me = { user: { displayName: string }; role: string; permissions: string[] }
 type Cfg = { name: string; theme: { primary?: string; secondary?: string }; languages: string[]; enabledModules: string[] };
 type Ev = { id: string; title: string; location: string; startsAt: string; capacity: number | null; registrationOpen: boolean; status: string; registeredCount: number };
 type Grp = { id: string; name: string; kind: string; schedule: string; location: string; status: string };
+type Med = { id: string; kind: string; title: string; mediaType: string; liveStatus: string | null; status: string; rights: string };
 type Ann = { id: string; title: string; body: string; status: string; urgent: boolean };
 const STATUS: Record<string, string> = { draft: "brouillon", published: "publiée", archived: "archivée" };
 const EV_STATUS: Record<string, string> = { draft: "brouillon", published: "publié", cancelled: "annulé" };
+const KIND: Record<string, string> = { live: "direct", radio: "radio", teaching: "enseignement" };
+const LIVE: Record<string, string> = { scheduled: "planifié", live: "en cours", ended: "terminé" };
 const MODULES: [string, string][] = [["home", "Accueil"], ["live", "Direct"], ["radio", "Radio"], ["reading", "Lecture du jour"], ["prayer", "Prière"],
   ["events", "Calendrier"], ["groups", "Groupes"], ["teachings", "Enseignements"], ["songs", "Chants"], ["news", "Actualités"], ["bible", "Bible"]];
 
 export default function Dashboard() {
-  const [me, setMe] = useState<Me | null>(null); const [cfg, setCfg] = useState<Cfg | null>(null); const [anns, setAnns] = useState<Ann[]>([]); const [evs, setEvs] = useState<Ev[]>([]); const [grps, setGrps] = useState<Grp[]>([]);
+  const [me, setMe] = useState<Me | null>(null); const [cfg, setCfg] = useState<Cfg | null>(null); const [anns, setAnns] = useState<Ann[]>([]); const [evs, setEvs] = useState<Ev[]>([]); const [grps, setGrps] = useState<Grp[]>([]); const [meds, setMeds] = useState<Med[]>([]);
   const [regs, setRegs] = useState<{ id: string; list: { displayName: string; email: string }[] } | null>(null);
   const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   const can = (p: string) => !!me?.permissions.includes(p);
@@ -24,6 +27,7 @@ export default function Dashboard() {
       setCfg(await api<Cfg>("/api/config"));
       const q = m.permissions.includes("content.write") ? "?all=1" : "";
       setAnns(await api<Ann[]>("/api/announcements" + q));
+      if (m.permissions.includes("media.write")) setMeds(await api<Med[]>("/api/media?all=1"));
       if (m.permissions.includes("content.write")) { setEvs(await api<Ev[]>("/api/events" + q)); setGrps(await api<Grp[]>("/api/groups" + q)); }
     } catch (x) { if ((x as { status?: number }).status === 401) location.href = "/login"; else setErr((x as Error).message); }
   }, []);
@@ -90,6 +94,24 @@ export default function Dashboard() {
             <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
               {g.status !== "published" && <button style={css.btn2} onClick={() => run(() => api(`/api/groups/${g.id}`, { method: "PATCH", body: JSON.stringify({ status: "published" }) }), "Publié.")}>Publier</button>}
               {g.status !== "archived" && <button style={css.btn2} onClick={() => run(() => api(`/api/groups/${g.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) }), "Archivé.")}>Archiver</button>}
+            </div>
+          </div>
+        ))}
+      </section>}
+
+      {can("media.write") && <MediaForm onCreate={(b) => run(() => api("/api/media", { method: "POST", body: JSON.stringify(b) }), "Média enregistré.")} />}
+      {can("media.write") && <section style={css.card}>
+        <h2>Médias</h2>
+        {meds.length === 0 && <p>Aucun média.</p>}
+        {meds.map((x) => (
+          <div key={x.id} style={{ borderTop: "1px solid #eef1f7", padding: "10px 0" }}>
+            <strong>{x.title}</strong> <em>({KIND[x.kind] ?? x.kind}, {STATUS[x.status] ?? x.status}{x.liveStatus ? `, direct : ${LIVE[x.liveStatus] ?? x.liveStatus}` : ""})</em>
+            <div style={{ fontSize: 13, color: "#555" }}>Droits : {x.rights}</div>
+            <div style={{ marginTop: 6, display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {x.status !== "published" && <button style={css.btn2} onClick={() => run(() => api(`/api/media/${x.id}`, { method: "PATCH", body: JSON.stringify({ status: "published" }) }), "Publié.")}>Publier</button>}
+              {x.kind === "live" && x.liveStatus !== "live" && <button style={css.btn2} onClick={() => run(() => api(`/api/media/${x.id}`, { method: "PATCH", body: JSON.stringify({ liveStatus: "live", status: "published" }) }), "Direct démarré.")}>Passer en direct</button>}
+              {x.kind === "live" && x.liveStatus === "live" && <button style={css.btn2} onClick={() => run(() => api(`/api/media/${x.id}`, { method: "PATCH", body: JSON.stringify({ liveStatus: "ended" }) }), "Direct terminé.")}>Terminer le direct</button>}
+              {x.status !== "archived" && <button style={css.btn2} onClick={() => run(() => api(`/api/media/${x.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) }), "Archivé.")}>Archiver</button>}
             </div>
           </div>
         ))}
@@ -199,6 +221,31 @@ function GroupForm({ onCreate }: { onCreate: (b: object) => void }) {
       <input style={css.input} placeholder="Lieu" value={f.location} maxLength={300} onChange={(e) => setF({ ...f, location: e.target.value })} aria-label="Lieu du groupe" />
       <input style={css.input} placeholder="Contact public (choisi par l'église)" value={f.contact} maxLength={300} onChange={(e) => setF({ ...f, contact: e.target.value })} aria-label="Contact" />
       <button style={css.btn} type="submit">Enregistrer en brouillon</button>
+    </form>
+  );
+}
+
+function MediaForm({ onCreate }: { onCreate: (b: object) => void }) {
+  const empty = { kind: "teaching", mediaType: "video", title: "", speaker: "", description: "", playbackUrl: "", rights: "", scheduledAt: "" };
+  const [f, setF] = useState(empty);
+  return (
+    <form style={css.card} onSubmit={(e) => {
+      e.preventDefault();
+      onCreate({ kind: f.kind, mediaType: f.mediaType, title: f.title, speaker: f.speaker, description: f.description, playbackUrl: f.playbackUrl, rights: f.rights,
+        ...(f.kind === "live" ? { liveStatus: "scheduled", scheduledAt: f.scheduledAt ? new Date(f.scheduledAt).toISOString() : null } : {}), status: "draft" });
+      setF(empty);
+    }}>
+      <h2>Nouveau média</h2>
+      <p style={{ fontSize: 13 }}>Collez l'adresse de lecture https (flux HLS ou fichier mp4/mp3). Ne collez jamais de clé de diffusion ici.</p>
+      <label>Type <select style={{ ...css.input, width: "auto" }} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="teaching">Enseignement / replay</option><option value="live">Direct</option><option value="radio">Radio</option></select></label>{" "}
+      <label>Format <select style={{ ...css.input, width: "auto" }} value={f.mediaType} onChange={(e) => setF({ ...f, mediaType: e.target.value })}><option value="video">Vidéo</option><option value="audio">Audio</option></select></label>
+      <input style={css.input} placeholder="Titre" value={f.title} maxLength={200} onChange={(e) => setF({ ...f, title: e.target.value })} required aria-label="Titre du média" />
+      <input style={css.input} placeholder="Orateur" value={f.speaker} maxLength={200} onChange={(e) => setF({ ...f, speaker: e.target.value })} aria-label="Orateur" />
+      <textarea style={{ ...css.input, minHeight: 60 }} placeholder="Description" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} aria-label="Description du média" />
+      <input style={css.input} type="url" pattern="https://.*" placeholder="Adresse de lecture (https://…)" value={f.playbackUrl} onChange={(e) => setF({ ...f, playbackUrl: e.target.value })} required aria-label="Adresse de lecture" />
+      <input style={css.input} placeholder="Droits d'usage (obligatoire : propriété, licence, autorisation)" value={f.rights} maxLength={500} onChange={(e) => setF({ ...f, rights: e.target.value })} required aria-label="Droits d'usage" />
+      {f.kind === "live" && <label>Début prévu <input style={{ ...css.input, width: "auto" }} type="datetime-local" value={f.scheduledAt} onChange={(e) => setF({ ...f, scheduledAt: e.target.value })} /></label>}
+      <p><button style={css.btn} type="submit">Enregistrer en brouillon</button></p>
     </form>
   );
 }

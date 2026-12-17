@@ -49,6 +49,13 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
       case 'DELETE /api/events/e1/register':
         events[0] = {...events[0], 'registered': false, 'registeredCount': 1};
         return j(events[0]);
+      case 'GET /api/media':
+        return authed ? j([
+          {'id': 'm1', 'kind': 'live', 'mediaType': 'video', 'title': 'Culte en direct', 'description': '', 'speaker': '', 'playbackUrl': 'https://x.test/l.m3u8', 'thumbnailUrl': null, 'rights': 'Diffusion autorisée', 'liveStatus': 'live', 'scheduledAt': null},
+          {'id': 'm2', 'kind': 'live', 'mediaType': 'video', 'title': 'Veillée', 'description': '', 'speaker': '', 'playbackUrl': 'https://x.test/v.m3u8', 'thumbnailUrl': null, 'rights': 'r', 'liveStatus': 'scheduled', 'scheduledAt': '2030-12-31T20:00:00.000Z'},
+          {'id': 'm3', 'kind': 'teaching', 'mediaType': 'audio', 'title': 'La grâce', 'description': 'Série', 'speaker': 'Pasteur Jean', 'playbackUrl': 'https://x.test/a.mp3', 'thumbnailUrl': null, 'rights': 'Droits réservés à l\'église', 'liveStatus': null, 'scheduledAt': null},
+          {'id': 'm4', 'kind': 'radio', 'mediaType': 'audio', 'title': 'Radio de l\'église', 'description': '', 'speaker': '', 'playbackUrl': 'https://x.test/r', 'thumbnailUrl': null, 'rights': 'r', 'liveStatus': null, 'scheduledAt': null},
+        ]) : j({'error': 'x'}, 401);
       case 'POST /api/auth/logout': return j({'ok': true});
     }
     return j({'error': 'inconnu'}, 404);

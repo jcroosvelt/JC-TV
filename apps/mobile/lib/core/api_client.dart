@@ -77,4 +77,7 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> groups() async =>
       ((await _send(() => _http.get(_uri('/api/groups'), headers: _headers))) as List).cast<Map<String, dynamic>>();
+
+  Future<List<Map<String, dynamic>>> media() async =>
+      ((await _send(() => _http.get(_uri('/api/media'), headers: _headers))) as List).cast<Map<String, dynamic>>();
 }

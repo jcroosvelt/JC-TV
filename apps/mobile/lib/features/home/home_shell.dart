@@ -5,6 +5,7 @@ import '../../core/strings.dart';
 import '../activities/activities_page.dart';
 import '../bible/bible_page.dart';
 import '../daily/prayer_page.dart';
+import '../media/media_page.dart';
 import 'announcements_page.dart';
 
 class _Tab {
@@ -34,6 +35,7 @@ class _HomeShellState extends State<HomeShell> {
   bool _enabled(_Tab t, Set<String> m) => switch (t.key) {
         'home' || 'profile' => true,
         'activities' => m.contains('events') || m.contains('groups'),
+        'live' => m.contains('live') || m.contains('radio') || m.contains('teachings'),
         _ => m.contains(t.key),
       };
 
@@ -67,6 +69,7 @@ class _HomeShellState extends State<HomeShell> {
         'home' => const AnnouncementsPage(),
         'prayer' => const PrayerPage(),
         'activities' => const ActivitiesPage(),
+        'live' => const MediaPage(),
         'profile' => _ProfilePage(),
         _ => Center(child: Text(t('comingSoon'))),
       },

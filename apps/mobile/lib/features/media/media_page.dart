@@ -1,0 +1,161 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:video_player/video_player.dart';
+import '../../core/app_state.dart';
+import '../../core/strings.dart';
+import '../activities/activities_page.dart' show formatWhen;
+
+/// Surface de lecture (remplaçable dans les tests : le lecteur natif n'existe pas hors appareil).
+typedef MediaSurfaceBuilder = Widget Function(BuildContext context, Map<String, dynamic> item);
+MediaSurfaceBuilder mediaSurfaceBuilder = (context, item) => _NativeSurface(item: item);
+
+class MediaPage extends StatefulWidget {
+  const MediaPage({super.key});
+  @override
+  State<MediaPage> createState() => _MediaPageState();
+}
+
+class _MediaPageState extends State<MediaPage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<AppState>().loadMedia());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final t = Strings(s.lang);
+    final m = s.config.modules;
+    List<Map<String, dynamic>> of(String kind) => [for (final x in s.media) if (x['kind'] == kind) x];
+    final lives = m.contains('live') ? of('live') : <Map<String, dynamic>>[];
+    final now = [for (final x in lives) if (x['liveStatus'] == 'live') x];
+    final soon = [for (final x in lives) if (x['liveStatus'] == 'scheduled') x];
+    final ended = [for (final x in lives) if (x['liveStatus'] == 'ended') x];
+    final head = Theme.of(context).textTheme.headlineSmall;
+    Widget section(String title, List<Map<String, dynamic>> items) => items.isEmpty
+        ? const SizedBox.shrink()
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: head),
+            const SizedBox(height: 8),
+            for (final i in items) _MediaTile(item: i),
+            const SizedBox(height: 16),
+          ]);
+    final nothing = s.media.isEmpty && !s.mediaOffline;
+    return RefreshIndicator(
+      onRefresh: s.loadMedia,
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        if (s.mediaOffline)
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(t('networkError'), style: TextStyle(color: Theme.of(context).colorScheme.error))),
+        if (nothing) Text(t('noMedia')),
+        section(t('liveNow'), now),
+        section(t('upcoming'), soon),
+        if (m.contains('radio')) section(t('radio'), of('radio')),
+        if (m.contains('teachings')) section(t('teachings'), [...of('teaching'), ...ended]),
+        if (!m.contains('teachings')) section(t('ended'), ended),
+      ]),
+    );
+  }
+}
+
+class _MediaTile extends StatelessWidget {
+  final Map<String, dynamic> item;
+  const _MediaTile({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings(context.read<AppState>().lang);
+    final live = item['liveStatus'] == 'live';
+    final scheduled = item['scheduledAt'] as String?;
+    final speaker = item['speaker'] as String? ?? '';
+    final sub = [
+      if (speaker.isNotEmpty) speaker,
+      if (item['liveStatus'] == 'scheduled' && scheduled != null) formatWhen(scheduled),
+    ].join(' — ');
+    return Card(
+      child: ListTile(
+        leading: Icon(item['mediaType'] == 'audio' ? Icons.headphones_outlined : (live ? Icons.sensors : Icons.play_circle_outline),
+            color: live ? Theme.of(context).colorScheme.error : null),
+        title: Text(item['title'] as String),
+        subtitle: sub.isEmpty ? null : Text(sub),
+        trailing: live ? Text(t('liveNow'), style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.bold)) : null,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PlayerPage(item: item))),
+      ),
+    );
+  }
+}
+
+class PlayerPage extends StatelessWidget {
+  final Map<String, dynamic> item;
+  const PlayerPage({super.key, required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings(context.read<AppState>().lang);
+    String v(String k) => item[k] as String? ?? '';
+    return Scaffold(
+      appBar: AppBar(title: Text(v('title'))),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        mediaSurfaceBuilder(context, item),
+        const SizedBox(height: 16),
+        if (v('speaker').isNotEmpty) Text('${t('speakerLabel')} : ${v('speaker')}'),
+        if (v('description').isNotEmpty) ...[const SizedBox(height: 8), Text(v('description'))],
+        const SizedBox(height: 16),
+        Text('${t('rightsLabel')} : ${v('rights')}', style: Theme.of(context).textTheme.bodySmall),
+      ]),
+    );
+  }
+}
+
+class _NativeSurface extends StatefulWidget {
+  final Map<String, dynamic> item;
+  const _NativeSurface({required this.item});
+  @override
+  State<_NativeSurface> createState() => _NativeSurfaceState();
+}
+
+class _NativeSurfaceState extends State<_NativeSurface> {
+  late final VideoPlayerController _c;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = VideoPlayerController.networkUrl(Uri.parse(widget.item['playbackUrl'] as String));
+    _c.initialize().then((_) {
+      if (mounted) {
+        setState(() {});
+        _c.play();
+      }
+    }).catchError((Object _) {
+      if (mounted) setState(() => _failed = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings(context.read<AppState>().lang);
+    if (_failed) return Padding(padding: const EdgeInsets.all(24), child: Text(t('playbackError')));
+    if (!_c.value.isInitialized) return const AspectRatio(aspectRatio: 16 / 9, child: Center(child: CircularProgressIndicator()));
+    final audio = widget.item['mediaType'] == 'audio';
+    return Column(children: [
+      if (audio) const Icon(Icons.headphones_outlined, size: 72) else AspectRatio(aspectRatio: _c.value.aspectRatio, child: VideoPlayer(_c)),
+      VideoProgressIndicator(_c, allowScrubbing: true),
+      ValueListenableBuilder<VideoPlayerValue>(
+        valueListenable: _c,
+        builder: (_, v, _) => IconButton(
+          iconSize: 40,
+          tooltip: t('play'),
+          icon: Icon(v.isPlaying ? Icons.pause_circle_outline : Icons.play_circle_outline),
+          onPressed: () => v.isPlaying ? _c.pause() : _c.play(),
+        ),
+      ),
+    ]);
+  }
+}

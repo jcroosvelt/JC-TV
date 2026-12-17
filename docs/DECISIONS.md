@@ -44,7 +44,7 @@
 
 ## ADR-007 — Direct depuis le tableau de bord : Cloudflare Stream (2026-12-17)
 **Décision :** le commanditaire veut émettre la caméra directement depuis le tableau de bord. Fournisseur retenu : **Cloudflare Stream (Live)** (envoi WebRTC depuis le navigateur, lecture HLS, replay enregistré). YouTube Live reste une option gratuite par église.
-**Statut :** non commencé (Lot 9). Aucune intégration réalisée, aucun compte créé.
+**Statut :** non commencé (Lot 9B). Aucune intégration réalisée, aucun compte créé. Le Lot 9A fonctionne sans Cloudflare (voir ADR-011).
 **À vérifier avant le Lot 9 :** tarifs actuels (facturation à la minute regardée), limites de qualité et de durée, droits d'envoi WebRTC depuis navigateur, accès réseau de l'environnement de développement à Cloudflare (non autorisé aujourd'hui), budget mensuel par église accepté par le commanditaire.
 
 ## ADR-008 — Fabrication d'une application par église (2026-12-17)
@@ -71,3 +71,9 @@
 **Exigence du commanditaire :** une Bible protestante en plus de la catholique.
 **Décision :** chaque fichier de Bible déclare son `canon` (`catholic` 73 livres ou `protestant` 66 livres), vérifié par le validateur. Une application peut embarquer plusieurs traductions (choix par église via `"bibles"` dans church.json) ; le lecteur propose un sélecteur dès qu'il y en a plusieurs.
 **Conséquence :** chaque Bible réelle ajoute environ 1 à 2 Mo (objectif 30 Mo à re-mesurer). Les textes réels restent à fournir avec licence vérifiée.
+
+## ADR-011 — Lot 9A : catalogue média sans fournisseur imposé (2026-12-17)
+**Décision :** le Lot 9 est scindé. **9A (livré)** : catalogue de médias (direct, radio, enseignement/replay) où l'église fournit une **adresse de lecture https** (flux HLS ou fichier mp4/mp3, par exemple celle d'un service comme Cloudflare Stream) ; lecture native dans l'app (`video_player`, ExoPlayer sur Android). **9B (non commencé)** : émission de la caméra depuis le navigateur via Cloudflare Stream (ADR-007).
+**Règles :** les droits d'usage sont obligatoires (texte libre, affiché dans l'app) ; seules les adresses `https://` sont acceptées ; aucune clé de diffusion (RTMP/WHIP) n'est stockée ni exposée (testé) ; le direct a un état planifié / en cours / terminé géré depuis le tableau de bord ; permission `media.write` (rôles administrateur et responsable média).
+**Limites connues :** pas de lecture de liens YouTube/Facebook (leur lecteur intégré n'est pas du flux brut) ; pas de lecture en arrière-plan ni de sous-titres ; l'état « en direct » est basculé à la main (pas de détection automatique avant 9B) ; non testé sur appareil réel ni avec un vrai flux.
+**Taille :** le lecteur ajoute environ 1,7 Mo (APK de démonstration : 31,6 Mo contre 29,9). Permissions ajoutées par la bibliothèque : ACCESS_NETWORK_STATE et WAKE_LOCK.
