@@ -51,3 +51,18 @@
 **Décision :** une seule base de code Flutter. Ce qui change à la compilation est réduit au minimum, décrit dans `churches/<slug>/church.json` : nom affiché, identifiant d'application, adresse du serveur. Tout le reste (thème, langues, rubriques, contenu) est lu au démarrage depuis `/api/config` et se modifie sans recompiler. Le script `scripts/build-church-app.sh` fabrique l'APK (ou l'AAB pour Google Play) et une somme de contrôle.
 **Pourquoi :** ajouter une église = un dossier + une entrée en base ; une correction profite à toutes les apps ; pas de « flavors » Gradle à maintenir.
 **Conséquences :** une clé de signature **par église** (script fourni, stockée hors dépôt) afin que chaque église puisse posséder sa fiche de boutique (voir ADR-006). Icône et écran de démarrage par église : **non faits** (Lot 6 bis).
+
+## ADR-009 — Taille (~30 Mo) et compatibilité Android (2026-12-17)
+**Exigences du commanditaire :** application d'environ 30 Mo, installable sur n'importe quel Android.
+**Mesures (APK de démonstration, Flutter 3.50.3) :**
+| Variante | Taille |
+|---|---|
+| Universelle (ARM 32 + ARM 64 + x86_64) | 49,6 Mo |
+| **Défaut retenu : ARM 32 + ARM 64** | **29,8 Mo** |
+| ARM 64 seul (`ABIS=android-arm64`) | 16,7 Mo |
+**Décision :** défaut ARM 32 + 64 bits. Les symboles de débogage sont séparés (`dist/<slug>/symbols`, à conserver pour lire les rapports de plantage). Les bibliothèques d'architectures exclues sont retirées explicitement de l'APK.
+**Limites de « n'importe quel Android » (vérifiées) :**
+- Version minimale : **Android 7.0 (API 24)**, plancher de Flutter 3.50.3. Android 5 et 6 ne sont pas supportés.
+- Appareils x86 (émulateurs PC, quelques Chromebooks/tablettes Intel) non inclus par défaut. `ABIS=android-arm,android-arm64,android-x64` les ajoute pour environ +18 Mo.
+- Google Play (AAB) livre à chaque appareil seulement ses propres bibliothèques : téléchargement bien plus léger.
+**Non vérifié :** installation réelle sur des appareils physiques de marques différentes (aucun disponible ici).

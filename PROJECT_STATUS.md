@@ -12,7 +12,7 @@
 | 3 | Authentification et rôles | Terminé (17 tests) |
 | 4 | Plateforme centrale JC Multimedia | Reporté (une instance par église pour l'instant) |
 | 5 | Tableau de bord d'église (réglages, annonces, /api/config) | Livré, à valider (12 tests + essai navigateur) |
-| 6 | Socle mobile Flutter + fabrication par église | Livré : 22 tests Flutter, APK de 49,6 Mo fabriquée et vérifiée (identifiant, nom, permission réseau, signature par clé d'église). Non testée sur un téléphone/émulateur |
+| 6 | Socle mobile Flutter + fabrication par église | Livré : 22 tests Flutter, APK de 29,8 Mo (ARM 32+64, Android 7.0+, ADR-009) fabriquée et vérifiée (identifiant, nom, permission réseau, signature par clé d'église). Non testée sur un téléphone/émulateur |
 | 7–15 | Voir MASTER_PROMPT §12 | À faire |
 
 ## Décisions confirmées

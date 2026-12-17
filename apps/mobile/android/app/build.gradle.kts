@@ -9,6 +9,8 @@ plugins {
 val churchAppId = System.getenv("CHURCH_APP_ID") ?: "online.jcmultimedia.jc_church_app"
 val churchAppName = System.getenv("CHURCH_APP_NAME") ?: "JC Église (dev)"
 val keystorePath: String? = System.getenv("CHURCH_KEYSTORE_PATH")
+// Architectures embarquées (défaut : téléphones ARM 32 + 64 bits). Évite les bibliothèques parasites d'architectures exclues.
+val abiFilterList = (System.getenv("CHURCH_ABI_FILTERS") ?: "armeabi-v7a,arm64-v8a").split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
 android {
     namespace = "online.jcmultimedia.jc_church_app"
@@ -17,6 +19,14 @@ android {
 
     buildFeatures {
         resValues = true   // nom affiché de l'app défini par église (resValue app_name)
+    }
+
+    packaging {
+        jniLibs {
+            // Retire toute bibliothèque native d'une architecture non retenue (ex. libdartjni.so x86_64 parasite).
+            val all = listOf("armeabi-v7a", "arm64-v8a", "x86_64", "x86")
+            excludes += all.filter { it !in abiFilterList }.map { "lib/$it/**" }
+        }
     }
 
     compileOptions {
@@ -28,6 +38,7 @@ android {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = churchAppId
         resValue("string", "app_name", churchAppName)
+        ndk { abiFilters.addAll(abiFilterList) }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

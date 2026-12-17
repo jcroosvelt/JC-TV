@@ -27,3 +27,9 @@ export CHURCH_KEYSTORE_PATH=~/.jc-keys/demo.jks CHURCH_KEY_ALIAS=demo \
 scripts/build-church-app.sh demo
 ```
 **Sauvegardez chaque clé et son mot de passe dans un endroit sûr.** Perdue, elle ne peut pas être remplacée : les utilisateurs ne pourraient plus mettre l'app à jour.
+
+## Taille et compatibilité
+Par défaut, ~30 Mo, ARM 32 + 64 bits, Android 7.0 et plus (ADR-009).
+`ABIS=android-arm64 scripts/build-church-app.sh demo` : ~17 Mo, téléphones 64 bits seulement.
+`ABIS=android-arm,android-arm64,android-x64 scripts/build-church-app.sh demo` : ~48 Mo, ajoute les appareils x86.
+Conservez `dist/<slug>/symbols/` de chaque version publiée.

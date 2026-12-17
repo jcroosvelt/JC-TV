@@ -23,13 +23,20 @@ fi
 echo "Église : $slug | nom : $app_name | id : $app_id | API : $api | signature : $signed"
 
 cd "$root/apps/mobile"
-defs=(--dart-define=CHURCH_SLUG="$slug" --dart-define=API_BASE_URL="$api")
+# Taille : on exclut x86_64 (émulateurs PC uniquement) et on sépare les symboles de débogage.
+# ARM 32 + 64 bits couvrent les téléphones. Surcharge possible : ABIS=android-arm64 (plus léger, téléphones récents seulement).
+abis="${ABIS:-android-arm,android-arm64}"
+filters=""; for a in ${abis//,/ }; do case "$a" in android-arm) f=armeabi-v7a;; android-arm64) f=arm64-v8a;; android-x64) f=x86_64;; *) echo "ABI inconnue : $a" >&2; exit 2;; esac; filters="${filters:+$filters,}$f"; done
+export CHURCH_ABI_FILTERS="$filters"
+symbols="$root/dist/$slug/symbols"; mkdir -p "$symbols"   # à conserver pour lire les rapports de plantage
+defs=(--dart-define=CHURCH_SLUG="$slug" --dart-define=API_BASE_URL="$api" --split-debug-info="$symbols" --target-platform "$abis")
 if [ "$kind" = "aab" ]; then flutter build appbundle --release "${defs[@]}"; src="build/app/outputs/bundle/release/app-release.aab"
 else flutter build apk --release "${defs[@]}"; src="build/app/outputs/flutter-apk/app-release.apk"; fi
 
 version="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | tr '+' '-')"
 out="$root/dist/$slug"; mkdir -p "$out"
-dest="$out/$slug-$version.$kind"; cp "$src" "$dest"
+tag=""; [ "$abis" = "android-arm,android-arm64" ] || tag="-$(echo "$abis" | sed "s/android-//g; s/,/+/g")"
+dest="$out/$slug-$version$tag.$kind"; cp "$src" "$dest"
 (cd "$out" && sha256sum "$(basename "$dest")" > "$(basename "$dest").sha256")
 echo "OK : $dest"; cat "$dest.sha256"
 [ -n "${CHURCH_KEYSTORE_PATH:-}" ] || echo "ATTENTION : signé en debug. Voir churches/README.md pour la clé de l'église."
