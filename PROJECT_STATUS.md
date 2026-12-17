@@ -14,7 +14,7 @@
 | 5 | Tableau de bord d'église (réglages, annonces, /api/config) | Livré, à valider (12 tests + essai navigateur) |
 | 6 | Socle mobile Flutter + fabrication par église | Livré : 22 tests Flutter, APK de 29,8 Mo (ARM 32+64, Android 7.0+, ADR-009) fabriquée et vérifiée (identifiant, nom, permission réseau, signature par clé d'église). Non testée sur un téléphone/émulateur |
 | 7 | Lecture du jour, méditation, commentaire, prière du jour | Livré : 12 tests serveur + 6 tests Flutter ; APK toujours 29,9 Mo. Annonces/actualités déjà au Lot 5 |
-| 7b | Bible embarquée (lecteur, recherche, validateur) | Infrastructure livrée : 7 tests scripts + 9 tests Flutter. **Texte biblique non fourni** : voir docs/BIBLE.md |
+| 7b | Bible embarquée (lecteur, recherche, validateur) | Infrastructure livrée (canons catholique et protestant, plusieurs traductions) : 10 tests scripts + 40 tests Flutter. **Texte biblique non fourni** : voir docs/BIBLE.md |
 | 8–15 | Voir MASTER_PROMPT §12 | À faire |
 
 ## Décisions confirmées

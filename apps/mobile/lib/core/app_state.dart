@@ -13,7 +13,8 @@ class AppState extends ChangeNotifier {
   final SessionStore store;
   /// Chargeur de la Bible embarquée (remplaçable dans les tests).
   final BibleLoader bibleLoader;
-  AppState({required this.api, required this.store, BibleLoader? bibleLoader}) : bibleLoader = bibleLoader ?? loadBundledBible;
+  String? selectedBibleId; // traduction choisie par l'utilisateur (pour la session)
+  AppState({required this.api, required this.store, BibleLoader? bibleLoader}) : bibleLoader = bibleLoader ?? loadBundledBibles;
 
   ChurchConfig config = ChurchConfig.fallback;
   bool configFromCache = false;

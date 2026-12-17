@@ -24,3 +24,5 @@ next-env.d.ts
 dist/
 build/
 .flutter-plugins-dependencies
+
+apps/mobile/assets/bible/*.json

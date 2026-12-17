@@ -1,16 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CANON, OT_COUNT, validateBible } from "../validate-bible.mjs";
+import { CANON, CATHOLIC, PROTESTANT, OT_COUNT, validateBible } from "../validate-bible.mjs";
 
 // Données FICTIVES : aucun texte biblique réel dans les tests.
-const full = () => ({
-  id: "test-fictif", name: "Texte de test", language: "fr", license: "Fictif (tests)", source: "généré par les tests",
-  books: CANON.map((id) => ({ id, name: id, chapters: [["Verset fictif 1", "Verset fictif 2"]] })),
+const full = (canon = "catholic") => ({
+  id: "test-fictif", name: "Texte de test", language: "fr", canon, license: "Fictif (tests)", source: "généré par les tests",
+  books: (canon === "catholic" ? CATHOLIC : PROTESTANT).map((id) => ({ id, name: id, chapters: [["Verset fictif 1", "Verset fictif 2"]] })),
 });
 
 test("le canon compte 73 livres (46 AT + 27 NT)", () => {
   assert.equal(CANON.length, 73); assert.equal(OT_COUNT, 46);
   assert.equal(new Set(CANON).size, 73);
+});
+test("le canon protestant compte 66 livres (39 AT + 27 NT), sans les deutérocanoniques", () => {
+  assert.equal(PROTESTANT.length, 66);
+  for (const d of ["TOB", "JDT", "1MA", "2MA", "WIS", "SIR", "BAR"]) assert.ok(!PROTESTANT.includes(d), d);
+  assert.equal(PROTESTANT.indexOf("MAT"), 39);
+  assert.equal(CATHOLIC.indexOf("MAT"), 46);
+});
+test("une Bible protestante de 66 livres est valide ; le canon doit correspondre", () => {
+  assert.deepEqual(validateBible(full("protestant")).errors, []);
+  const p = full("protestant"); p.canon = "catholic";                  // 66 livres déclarés catholiques
+  assert.ok(validateBible(p).errors.some((e) => /manquants \(7\)/.test(e)));
+  const c = full("catholic"); c.canon = "protestant";                  // 73 livres déclarés protestants
+  assert.ok(validateBible(c).errors.some((e) => /hors du canon protestant/.test(e)));
+});
+test("le canon est obligatoire et doit être connu", () => {
+  const b = full(); delete b.canon; assert.ok(validateBible(b).errors.some((e) => /^canon/.test(e)));
+  b.canon = "orthodoxe"; assert.ok(validateBible(b).errors.some((e) => /^canon/.test(e)));
 });
 test("un fichier complet et documenté est valide", () => {
   const r = validateBible(full());
@@ -27,7 +44,7 @@ test("refuse un canon incomplet, sauf en mode partiel", () => {
 });
 test("refuse livres en double, inconnus ou dans le désordre", () => {
   let b = full(); b.books.push({ ...b.books[0] }); assert.ok(validateBible(b).errors.some((e) => /double/.test(e)));
-  b = full(); b.books[0].id = "XXX"; assert.ok(validateBible(b).errors.some((e) => /inconnus/.test(e)));
+  b = full(); b.books[0].id = "XXX"; assert.ok(validateBible(b).errors.some((e) => /hors du canon/.test(e)));
   b = full(); [b.books[0], b.books[1]] = [b.books[1], b.books[0]]; assert.ok(validateBible(b).errors.some((e) => /désordre/.test(e)));
 });
 test("refuse chapitre vide ou sans aucun verset ; accepte un verset absent", () => {

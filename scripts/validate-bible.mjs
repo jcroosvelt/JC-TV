@@ -5,10 +5,15 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Canon catholique (73 livres), identifiants USFM, dans l'ordre.
-export const CANON = ("GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH TOB JDT EST 1MA 2MA JOB PSA PRO ECC SNG WIS SIR ISA JER LAM BAR EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL " +
+export const CATHOLIC = ("GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH TOB JDT EST 1MA 2MA JOB PSA PRO ECC SNG WIS SIR ISA JER LAM BAR EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL " +
   "MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV").split(" ");
 
-export const OT_COUNT = 46;
+// Canon protestant (66 livres) : le canon catholique sans les 7 livres deutérocanoniques, même ordre.
+const DEUTERO = ["TOB", "JDT", "1MA", "2MA", "WIS", "SIR", "BAR"];
+export const PROTESTANT = CATHOLIC.filter((id) => !DEUTERO.includes(id));
+export const CANON = CATHOLIC;                 // alias conservé pour compatibilité
+export const CANONS = { catholic: CATHOLIC, protestant: PROTESTANT };
+export const OT_COUNT = 46;                    // Ancien Testament catholique (protestant : 39)
 
 /** Renvoie { errors, warnings, stats }. Aucune exception : le contrôle est lisible par l'appelant. */
 export function validateBible(data, { partial = false } = {}) {
@@ -18,6 +23,7 @@ export function validateBible(data, { partial = false } = {}) {
 
   if (!(typeof data.id === "string" && /^[a-z0-9-]{2,40}$/.test(data.id))) errors.push("id : minuscules, chiffres, tirets (2-40)");
   if (!str(data.name)) errors.push("name obligatoire");
+  if (!(data.canon in CANONS)) errors.push("canon obligatoire : « catholic » (73 livres) ou « protestant » (66 livres)");
   if (!(typeof data.language === "string" && /^[a-z]{2,3}$/.test(data.language))) errors.push("language : code à 2-3 lettres (ex. fr)");
   if (!str(data.license, 3)) errors.push("license obligatoire : indiquez la licence ou le statut (ex. « Domaine public »)");
   if (!str(data.source, 3)) errors.push("source obligatoire : d'où vient le texte (édition, année, éditeur ou URL)");
@@ -25,12 +31,13 @@ export function validateBible(data, { partial = false } = {}) {
 
   if (!Array.isArray(data.books) || data.books.length === 0) { errors.push("books : liste non vide obligatoire"); return { errors, warnings, stats: {} }; }
   const ids = data.books.map((b) => b?.id);
-  if (!partial) {
-    const missing = CANON.filter((c) => !ids.includes(c));
+  const canon = CANONS[data.canon] ?? CATHOLIC;
+  if (!partial && data.canon in CANONS) {
+    const missing = canon.filter((c) => !ids.includes(c));
     if (missing.length) errors.push(`livres manquants (${missing.length}) : ${missing.slice(0, 8).join(", ")}${missing.length > 8 ? "…" : ""}`);
-    if (!missing.length && ids.join() !== CANON.join()) errors.push("livres dans le désordre : suivre l'ordre canonique");
+    if (!missing.length && ids.join() !== canon.join()) errors.push("livres dans le désordre : suivre l'ordre canonique");
   }
-  const extra = ids.filter((i) => !CANON.includes(i)); if (extra.length) errors.push(`livres inconnus : ${extra.join(", ")}`);
+  const extra = ids.filter((i) => !canon.includes(i)); if (extra.length) errors.push(`livres hors du canon ${data.canon ?? ""} : ${extra.join(", ")}`);
   if (new Set(ids).size !== ids.length) errors.push("livres en double");
 
   let verses = 0, absent = 0, chapters = 0;
@@ -63,5 +70,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log("Statistiques :", JSON.stringify(r.stats));
   r.warnings.forEach((w) => console.warn("avertissement :", w));
   if (r.errors.length) { r.errors.forEach((e) => console.error("ERREUR :", e)); process.exit(1); }
-  console.log(`OK : « ${data.name} » (${data.language}) — licence : ${data.license}${partial ? " [PARTIEL : ne pas distribuer]" : ""}`);
+  console.log(`OK : « ${data.name} » (${data.language}, canon ${data.canon}) — licence : ${data.license}${partial ? " [PARTIEL : ne pas distribuer]" : ""}`);
 }

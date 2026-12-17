@@ -12,7 +12,7 @@ class BiblePage extends StatefulWidget {
 }
 
 class _BiblePageState extends State<BiblePage> {
-  late final Future<Bible?> _bible = context.read<AppState>().bibleLoader();
+  late final Future<List<Bible>> _bibles = context.read<AppState>().bibleLoader();
   final _q = TextEditingController();
   String _query = '';
 
@@ -24,14 +24,27 @@ class _BiblePageState extends State<BiblePage> {
     final t = Strings(context.watch<AppState>().lang);
     return Scaffold(
       appBar: AppBar(title: Text(t('bible'))),
-      body: FutureBuilder<Bible?>(
-        future: _bible,
+      body: FutureBuilder<List<Bible>>(
+        future: _bibles,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return Center(child: Semantics(label: t('loading'), child: const CircularProgressIndicator()));
-          final bible = snap.data;
-          if (bible == null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(t('bibleUnavailable'))));
+          final all = snap.data ?? const <Bible>[];
+          if (all.isEmpty) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(t('bibleUnavailable'))));
+          final state = context.read<AppState>();
+          final bible = all.firstWhere((b) => b.id == state.selectedBibleId, orElse: () => all.first);
           final hits = _query.trim().length >= 2 ? bible.search(_query) : null;
           return Column(children: [
+            if (all.length > 1)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                child: DropdownButtonFormField<String>(
+                  initialValue: bible.id,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: t('translationLabel'), border: const OutlineInputBorder()),
+                  items: [for (final b in all) DropdownMenuItem(value: b.id, child: Text(b.name, overflow: TextOverflow.ellipsis))],
+                  onChanged: (v) => setState(() { state.selectedBibleId = v; }),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.all(12),
               child: TextField(
@@ -44,8 +57,8 @@ class _BiblePageState extends State<BiblePage> {
               child: hits != null
                   ? _Results(bible: bible, hits: hits)
                   : ListView(children: [
-                      _Section(title: t('oldTestament'), bible: bible, from: 0, to: oldTestamentBooks),
-                      _Section(title: t('newTestament'), bible: bible, from: oldTestamentBooks, to: bible.books.length),
+                      _Section(title: t('oldTestament'), bible: bible, from: 0, to: bible.newTestamentStart),
+                      _Section(title: t('newTestament'), bible: bible, from: bible.newTestamentStart, to: bible.books.length),
                     ]),
             ),
             Padding(

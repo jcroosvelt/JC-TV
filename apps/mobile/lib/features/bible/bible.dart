@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:isolate';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 
-/// Nombre de livres de l'Ancien Testament dans le canon catholique (46) ; les 27 suivants forment le Nouveau.
-const int oldTestamentBooks = 46;
+/// Identifiants des 27 livres du Nouveau Testament (communs aux canons catholique et protestant).
+const Set<String> newTestamentIds = {
+  'MAT', 'MRK', 'LUK', 'JHN', 'ACT', 'ROM', '1CO', '2CO', 'GAL', 'EPH', 'PHP', 'COL', '1TH', '2TH', '1TI', '2TI',
+  'TIT', 'PHM', 'HEB', 'JAS', '1PE', '2PE', '1JN', '2JN', '3JN', 'JUD', 'REV',
+};
 
 class BibleBook {
   final String id;
@@ -23,8 +26,15 @@ class BibleHit {
 /// Bible embarquée. La licence et la source sont obligatoires et affichées dans l'application.
 class Bible {
   final String id, name, language, license, source;
+  final String canon; // 'catholic' (73 livres) ou 'protestant' (66 livres)
   final List<BibleBook> books;
-  const Bible({required this.id, required this.name, required this.language, required this.license, required this.source, required this.books});
+  const Bible({required this.id, required this.name, required this.language, required this.canon, required this.license, required this.source, required this.books});
+
+  /// Index du premier livre du Nouveau Testament (39 pour le canon protestant, 46 pour le catholique).
+  int get newTestamentStart {
+    final i = books.indexWhere((b) => newTestamentIds.contains(b.id));
+    return i < 0 ? books.length : i;
+  }
 
   factory Bible.fromJson(Map<String, dynamic> j) {
     String req(String k) {
@@ -33,12 +43,15 @@ class Bible {
       return v;
     }
 
+    final canon = j['canon'];
+    if (canon != 'catholic' && canon != 'protestant') throw const FormatException('Bible invalide : canon manquant ou inconnu');
     final rawBooks = j['books'];
     if (rawBooks is! List || rawBooks.isEmpty) throw const FormatException('Bible invalide : books manquant');
     return Bible(
       id: req('id'),
       name: req('name'),
       language: req('language'),
+      canon: canon as String,
       license: req('license'),
       source: req('source'),
       books: [
@@ -92,15 +105,31 @@ class Bible {
   }
 }
 
-typedef BibleLoader = Future<Bible?> Function();
+/// Renvoie les Bibles embarquées (liste vide si aucune n'est fournie).
+typedef BibleLoader = Future<List<Bible>> Function();
 
-/// Charge la Bible embarquée dans un isolat (le décodage ne gèle pas l'interface). null si le fichier n'est pas fourni.
-Future<Bible?> loadBundledBible() async {
-  final String raw;
+/// Charge toutes les Bibles de assets/bible/*.json, dans un isolat (le décodage ne gèle pas l'interface).
+/// Un fichier invalide est ignoré plutôt que de faire échouer les autres.
+Future<List<Bible>> loadBundledBibles() async {
+  final List<String> paths;
   try {
-    raw = await rootBundle.loadString('assets/bible/bible.json');
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    paths = manifest.listAssets().where((p) => p.startsWith('assets/bible/') && p.endsWith('.json')).toList()..sort();
   } catch (_) {
-    return null;
+    return const [];
   }
-  return Isolate.run(() => Bible.parse(raw));
+  final out = <Bible>[];
+  for (final path in paths) {
+    try {
+      final raw = await rootBundle.loadString(path);
+      Bible bible;
+      try {
+        bible = await Isolate.run(() => Bible.parse(raw));
+      } on UnsupportedError {
+        bible = Bible.parse(raw); // plateformes sans isolat (web)
+      }
+      out.add(bible);
+    } catch (_) {/* fichier invalide : ignoré */}
+  }
+  return out;
 }

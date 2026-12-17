@@ -2,6 +2,7 @@
 
 ## [Non publié]
 ### Ajouté
+- Bible : canon protestant (66 livres) en plus du catholique (73), plusieurs traductions par application avec sélecteur, champ `"bibles"` dans church.json, validation et copie par build-church-app.sh ; correction du chargement sur plateformes sans isolat (web) ; ADR-010.
 - Bible embarquée (infrastructure) : format JSON, validateur (licence/source obligatoires, canon catholique 73 livres), lecteur mobile (livres, chapitres, versets, recherche sans accent, licence affichée), module « bible » ; docs/BIBLE.md.
 - Lot 7 : lecture du jour (traduction et source obligatoires), méditation, commentaire attribué, prière du jour, planifiés par date selon le fuseau de l'église ; migration 0004 ; API /api/daily et /api/admin/daily ; formulaire tableau de bord ; écrans mobiles avec navigation par jour ; CI Flutter.
 - APK ~30 Mo (ADR-009).

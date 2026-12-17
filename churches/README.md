@@ -33,3 +33,5 @@ Par défaut, ~30 Mo, ARM 32 + 64 bits, Android 7.0 et plus (ADR-009).
 `ABIS=android-arm64 scripts/build-church-app.sh demo` : ~17 Mo, téléphones 64 bits seulement.
 `ABIS=android-arm,android-arm64,android-x64 scripts/build-church-app.sh demo` : ~48 Mo, ajoute les appareils x86.
 Conservez `dist/<slug>/symbols/` de chaque version publiée.
+
+`bibles` (optionnel) : liste d'identifiants de fichiers `bible/<id>.json` à embarquer pour cette église (ex. `["ma-bible-protestante"]`). Absent = toutes les Bibles du dossier `bible/`.

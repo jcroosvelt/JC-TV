@@ -14,6 +14,21 @@ file_slug="$(read_field slug)"; app_name="$(read_field appName)"; app_id="$(read
 [[ "$app_id" =~ ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$ ]] || { echo "applicationId invalide : $app_id" >&2; exit 2; }
 [[ "$api" =~ ^https:// || "${ALLOW_HTTP:-}" = "1" ]] || { echo "apiBaseUrl doit être en https (ALLOW_HTTP=1 pour un essai local)" >&2; exit 2; }
 
+# Bibles embarquées : champ optionnel "bibles": ["id", ...] ; absent = toutes celles de bible/*.json.
+# Chaque fichier est VALIDÉ (licence, source, canon) avant d'être copié dans l'application.
+bible_ids="$(node -e 'const c=require(process.argv[1]);process.stdout.write(Array.isArray(c.bibles)?c.bibles.join(" "):"*")' "$cfg")"
+assets="$root/apps/mobile/assets/bible"; rm -f "$assets"/*.json
+if [ "$bible_ids" = "*" ]; then bible_ids="$(cd "$root/bible" 2>/dev/null && ls *.json 2>/dev/null | sed 's/\.json$//' | tr '\n' ' ' || true)"; fi
+embedded=""
+for b in $bible_ids; do
+  [[ "$b" =~ ^[a-z0-9-]{2,40}$ ]] || { echo "Identifiant de Bible invalide : $b" >&2; exit 2; }
+  [ -f "$root/bible/$b.json" ] || { echo "Bible introuvable : bible/$b.json" >&2; exit 2; }
+  node "$root/scripts/validate-bible.mjs" "$root/bible/$b.json" > /dev/null || { echo "Bible invalide : bible/$b.json (voir node scripts/validate-bible.mjs)" >&2; exit 2; }
+  cp "$root/bible/$b.json" "$assets/$b.json"; embedded="$embedded $b"
+done
+echo "Bibles embarquées :${embedded:- aucune}"
+[ -z "${PREPARE_ONLY:-}" ] || exit 0
+
 export CHURCH_APP_ID="$app_id" CHURCH_APP_NAME="$app_name"
 signed="DEBUG (essais seulement, NE PAS distribuer)"
 if [ -n "${CHURCH_KEYSTORE_PATH:-}" ]; then

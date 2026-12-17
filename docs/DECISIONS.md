@@ -66,3 +66,8 @@
 - Appareils x86 (émulateurs PC, quelques Chromebooks/tablettes Intel) non inclus par défaut. `ABIS=android-arm,android-arm64,android-x64` les ajoute pour environ +18 Mo.
 - Google Play (AAB) livre à chaque appareil seulement ses propres bibliothèques : téléchargement bien plus léger.
 **Non vérifié :** installation réelle sur des appareils physiques de marques différentes (aucun disponible ici).
+
+## ADR-010 — Canons et traductions multiples (2026-12-17)
+**Exigence du commanditaire :** une Bible protestante en plus de la catholique.
+**Décision :** chaque fichier de Bible déclare son `canon` (`catholic` 73 livres ou `protestant` 66 livres), vérifié par le validateur. Une application peut embarquer plusieurs traductions (choix par église via `"bibles"` dans church.json) ; le lecteur propose un sélecteur dès qu'il y en a plusieurs.
+**Conséquence :** chaque Bible réelle ajoute environ 1 à 2 Mo (objectif 30 Mo à re-mesurer). Les textes réels restent à fournir avec licence vérifiée.
