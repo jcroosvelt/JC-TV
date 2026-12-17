@@ -87,6 +87,11 @@ export async function logout(churchId: string, token: string) {
   await withChurch(churchId, (tx) => tx.query("UPDATE sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL", [sha256(token)]));
 }
 
+export function requireSession(s: SessionInfo | null): SessionInfo {
+  if (!s) throw new AuthError(401, "Authentification requise.");
+  return s;
+}
+
 export function requirePermission(s: SessionInfo | null, code: string): SessionInfo {
   if (!s) throw new AuthError(401, "Authentification requise.");
   if (!s.permissions.includes(code)) throw new AuthError(403, "Permission refusée.");

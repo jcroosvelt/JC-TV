@@ -30,3 +30,14 @@
 - Pas de Firebase obligatoire pour les notifications : à étudier (Firebase fonctionne hors Play, mais à vérifier ; alternative : interrogation périodique).
 - Diffusion : le tableau de bord pilote des directs via YouTube Live (intégré). Émettre directement depuis le navigateur demanderait un service de streaming dédié (décision au Lot 9).
 - Serveur : une instance par église (Vercel + Neon), comme proposé. Voir DEPLOYMENT.
+
+## ADR-006 — Chaque application d'église doit pouvoir aller sur les stores (2026-12-17)
+**Décision :** le commanditaire veut que chaque application d'église puisse être publiée sur Google Play et l'App Store, EN PLUS de la distribution directe par APK (ADR-005, qui reste valable comme canal complémentaire). iOS redevient dans le périmètre (Flutter le permet).
+**Pourquoi :** accessibilité pour les fidèles et confiance (installation sans « sources inconnues »).
+**Conséquences et risques à traiter avant le premier dépôt (rien n'est fait à ce jour) :**
+- Google Play exige un paquet **AAB** (et non un APK) signé ; un compte développeur ; une fiche, une politique de confidentialité et la déclaration des données collectées pour CHAQUE application.
+- Apple exige un compte Apple Developer (payant) et une revue par application. **Risque de rejet** : les règles d'Apple visent les applications issues d'un même modèle (« template ») ; en pratique, chaque église devra probablement publier **depuis son propre compte développeur** avec un contenu réellement distinct. À vérifier dans les règles en vigueur avant d'engager des frais.
+- Dons et paiements : les boutiques ont des règles propres (achats numériques, dons). À vérifier avant le Lot 12 ; peut imposer d'ouvrir les dons dans un navigateur externe.
+- Fonctions à prévoir dès maintenant : suppression de compte et des données **depuis l'application**, politique de confidentialité par église, modération des contenus générés par les utilisateurs (chat), identifiant d'application unique par église.
+- Notifications push : Firebase/APNs redeviennent utilisables (comptes requis).
+- Comptes à ouvrir par le commanditaire ou par chaque église : Google Play Console, Apple Developer. Je ne peux pas les créer.
