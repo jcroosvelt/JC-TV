@@ -3,7 +3,7 @@ import { withChurch } from "./db";
 import { AuthError, requirePermission, type SessionInfo } from "./auth";
 
 export const MODULES = ["home", "live", "radio", "reading", "prayer", "events", "groups", "teachings", "songs",
-  "social", "news", "requests", "member", "notifications", "shop", "donations", "pastoral"] as const;
+  "social", "news", "bible", "requests", "member", "notifications", "shop", "donations", "pastoral"] as const;
 export const LANGUAGES = ["fr", "ht", "en", "es"] as const;
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Couleur au format #RRGGBB");

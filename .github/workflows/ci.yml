@@ -16,6 +16,7 @@ jobs:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm check
+      - run: pnpm test:scripts
   database:
     runs-on: ubuntu-latest
     services:

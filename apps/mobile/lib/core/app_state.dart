@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'api_client.dart';
 import 'church_config.dart';
 import 'session_store.dart';
+import '../features/bible/bible.dart';
 
 enum AuthStatus { unknown, signedOut, signedIn }
 
@@ -10,7 +11,9 @@ enum AuthStatus { unknown, signedOut, signedIn }
 class AppState extends ChangeNotifier {
   final ApiClient api;
   final SessionStore store;
-  AppState({required this.api, required this.store});
+  /// Chargeur de la Bible embarquée (remplaçable dans les tests).
+  final BibleLoader bibleLoader;
+  AppState({required this.api, required this.store, BibleLoader? bibleLoader}) : bibleLoader = bibleLoader ?? loadBundledBible;
 
   ChurchConfig config = ChurchConfig.fallback;
   bool configFromCache = false;

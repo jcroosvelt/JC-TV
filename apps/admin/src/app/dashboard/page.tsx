@@ -7,7 +7,7 @@ type Cfg = { name: string; theme: { primary?: string; secondary?: string }; lang
 type Ann = { id: string; title: string; body: string; status: string; urgent: boolean };
 const STATUS: Record<string, string> = { draft: "brouillon", published: "publiée", archived: "archivée" };
 const MODULES: [string, string][] = [["home", "Accueil"], ["live", "Direct"], ["radio", "Radio"], ["reading", "Lecture du jour"], ["prayer", "Prière"],
-  ["events", "Calendrier"], ["groups", "Groupes"], ["teachings", "Enseignements"], ["songs", "Chants"], ["news", "Actualités"]];
+  ["events", "Calendrier"], ["groups", "Groupes"], ["teachings", "Enseignements"], ["songs", "Chants"], ["news", "Actualités"], ["bible", "Bible"]];
 
 export default function Dashboard() {
   const [me, setMe] = useState<Me | null>(null); const [cfg, setCfg] = useState<Cfg | null>(null); const [anns, setAnns] = useState<Ann[]>([]);

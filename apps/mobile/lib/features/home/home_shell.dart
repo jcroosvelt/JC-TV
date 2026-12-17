@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
+import '../bible/bible_page.dart';
 import '../daily/prayer_page.dart';
 import 'announcements_page.dart';
 
@@ -46,6 +47,12 @@ class _HomeShellState extends State<HomeShell> {
       appBar: AppBar(
         title: Text(s.config.shortName ?? s.config.name),
         actions: [
+          if (s.config.modules.contains('bible'))
+            IconButton(
+              tooltip: t('bible'),
+              icon: const Icon(Icons.menu_book_outlined),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BiblePage())),
+            ),
           if (s.config.languages.length > 1)
             PopupMenuButton<String>(
               tooltip: 'Langue',

@@ -6,6 +6,7 @@ class Strings {
 
   static const _t = <String, Map<String, String>>{
     'fr': {
+      'bible': 'Bible', 'oldTestament': 'Ancien Testament', 'newTestament': 'Nouveau Testament', 'searchBible': 'Rechercher dans la Bible', 'noResults': 'Aucun résultat.', 'bibleUnavailable': 'La Bible n\'est pas disponible dans cette version de l\'application.', 'licenseLabel': 'Licence', 'previousChapter': 'Chapitre précédent', 'nextChapter': 'Chapitre suivant',
       'readingOfDay': 'Lecture du jour', 'prayerOfDay': 'Prière du jour', 'meditation': 'Méditation', 'commentary': 'Commentaire', 'by': 'par', 'translationLabel': 'Traduction', 'sourceLabel': 'Source', 'noReading': 'Pas de lecture pour ce jour.', 'noPrayer': 'Pas de prière pour ce jour.', 'previousDay': 'Jour précédent', 'nextDay': 'Jour suivant', 'today': 'Aujourd\'hui',
       'home': 'Accueil', 'live': 'Direct', 'prayer': 'Prière', 'activities': 'Activités', 'profile': 'Profil',
       'announcements': 'Annonces', 'noAnnouncements': 'Aucune annonce pour le moment.',
@@ -16,6 +17,7 @@ class Strings {
       'signedInAs': 'Connecté :', 'required': 'Champ obligatoire',
     },
     'en': {
+      'bible': 'Bible', 'oldTestament': 'Old Testament', 'newTestament': 'New Testament', 'searchBible': 'Search the Bible', 'noResults': 'No results.', 'bibleUnavailable': 'The Bible is not available in this version of the app.', 'licenseLabel': 'License', 'previousChapter': 'Previous chapter', 'nextChapter': 'Next chapter',
       'readingOfDay': 'Reading of the day', 'prayerOfDay': 'Prayer of the day', 'meditation': 'Meditation', 'commentary': 'Commentary', 'by': 'by', 'translationLabel': 'Translation', 'sourceLabel': 'Source', 'noReading': 'No reading for this day.', 'noPrayer': 'No prayer for this day.', 'previousDay': 'Previous day', 'nextDay': 'Next day', 'today': 'Today',
       'home': 'Home', 'live': 'Live', 'prayer': 'Prayer', 'activities': 'Activities', 'profile': 'Profile',
       'announcements': 'Announcements', 'noAnnouncements': 'No announcements yet.',
@@ -26,6 +28,7 @@ class Strings {
       'signedInAs': 'Signed in:', 'required': 'Required field',
     },
     'ht': {
+      'bible': 'Bib la', 'oldTestament': 'Ansyen Testaman', 'newTestament': 'Nouvo Testaman', 'searchBible': 'Chèche nan Bib la', 'noResults': 'Pa gen rezilta.', 'bibleUnavailable': 'Bib la pa disponib nan vèsyon aplikasyon sa a.', 'licenseLabel': 'Lisans', 'previousChapter': 'Chapit anvan', 'nextChapter': 'Chapit apre',
       'readingOfDay': 'Lekti jou a', 'prayerOfDay': 'Lapriyè jou a', 'meditation': 'Meditasyon', 'commentary': 'Kòmantè', 'by': 'pa', 'translationLabel': 'Tradiksyon', 'sourceLabel': 'Sous', 'noReading': 'Pa gen lekti pou jou sa a.', 'noPrayer': 'Pa gen lapriyè pou jou sa a.', 'previousDay': 'Jou anvan', 'nextDay': 'Jou apre', 'today': 'Jodi a',
       'home': 'Akèy', 'live': 'An dirèk', 'prayer': 'Lapriyè', 'activities': 'Aktivite', 'profile': 'Pwofil',
       'announcements': 'Anons', 'noAnnouncements': 'Pa gen anons pou kounye a.',

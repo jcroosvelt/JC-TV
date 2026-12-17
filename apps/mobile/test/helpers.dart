@@ -4,6 +4,7 @@ import 'package:http/testing.dart';
 import 'package:jc_church_app/core/api_client.dart';
 import 'package:jc_church_app/core/app_state.dart';
 import 'package:jc_church_app/core/session_store.dart';
+import 'package:jc_church_app/features/bible/bible.dart';
 
 Map<String, dynamic> cfgJson({List<String> modules = const ['home', 'live', 'prayer', 'events'], List<String> langs = const ['fr', 'ht']}) => {
       'name': 'Église Test', 'shortName': 'Test', 'timezone': 'America/Port-au-Prince',
@@ -41,5 +42,5 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
   });
 }
 
-AppState makeState({MockClient? server, SessionStore? store}) =>
-    AppState(api: ApiClient(baseUrl: 'http://test', client: server ?? fakeServer()), store: store ?? MemorySessionStore());
+AppState makeState({MockClient? server, SessionStore? store, BibleLoader? bibleLoader}) => AppState(
+    api: ApiClient(baseUrl: 'http://test', client: server ?? fakeServer()), store: store ?? MemorySessionStore(), bibleLoader: bibleLoader);
