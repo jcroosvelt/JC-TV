@@ -17,3 +17,16 @@
 **Décision :** e-mail + mot de passe (scrypt du module `crypto` de Node, N=2^15), sessions opaques en base (jeton aléatoire 256 bits, seul le hash SHA-256 est stocké), cookie HttpOnly/SameSite=Lax pour le web, jeton Bearer pour le mobile. Inscription **uniquement sur invitation**.
 **Pourquoi :** pas de service externe payant ; scrypt est éprouvé et sans dépendance native. Argon2 était proposé : écart signalé, réversible (le format de hash est versionné dans la chaîne stockée).
 **Conséquences :** pas encore de récupération de mot de passe ni d'envoi d'e-mail (lot Notifications) ; le jeton d'invitation est renvoyé en clair uniquement hors production.
+
+## ADR-005 — Livraison : APK Android natif hors boutiques + tableau de bord web (2026-12-17)
+**Décision :**
+- Les fidèles utilisent une **application Android native (APK, Flutter)**, une par église, distribuée **directement par fichier APK** (téléchargement depuis le site de l'église, QR code), sans Google Play ni App Store.
+- Chaque église a un **tableau de bord web** (Next.js) pour publier contenus et gérer les directs. Il peut s'installer sur ordinateur comme un logiciel (installation navigateur) ; une enveloppe de bureau (.exe) reste possible plus tard.
+- **iOS est reporté** : sans App Store/TestFlight, l'installation directe n'est pas praticable.
+- Écarté : PWA comme application des fidèles (refusé par le commanditaire).
+**Conséquences :**
+- L'APK doit être signé avec une clé propre à JC Multimedia (à conserver précieusement, hors dépôt). Les utilisateurs devront autoriser « sources inconnues ».
+- Pas de mise à jour automatique par une boutique : l'app vérifiera une version publiée par le serveur et proposera de télécharger la nouvelle APK.
+- Pas de Firebase obligatoire pour les notifications : à étudier (Firebase fonctionne hors Play, mais à vérifier ; alternative : interrogation périodique).
+- Diffusion : le tableau de bord pilote des directs via YouTube Live (intégré). Émettre directement depuis le navigateur demanderait un service de streaming dédié (décision au Lot 9).
+- Serveur : une instance par église (Vercel + Neon), comme proposé. Voir DEPLOYMENT.
