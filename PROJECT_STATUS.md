@@ -1,7 +1,7 @@
 # État du projet
 
 **Dernière mise à jour :** 2026-12-17
-**Phase :** Lot 6 — Socle Flutter (livré sauf APK, à valider)
+**Phase :** Lot 6 — Socle Flutter (livré, à valider)
 
 ## Lots
 | Lot | Intitulé | État |
@@ -12,7 +12,7 @@
 | 3 | Authentification et rôles | Terminé (17 tests) |
 | 4 | Plateforme centrale JC Multimedia | Reporté (une instance par église pour l'instant) |
 | 5 | Tableau de bord d'église (réglages, annonces, /api/config) | Livré, à valider (12 tests + essai navigateur) |
-| 6 | Socle mobile Flutter + fabrication par église | Code livré, 22 tests Flutter passent ; fabrication d'APK en cours de vérification |
+| 6 | Socle mobile Flutter + fabrication par église | Livré : 22 tests Flutter, APK de 49,6 Mo fabriquée et vérifiée (identifiant, nom, permission réseau, signature par clé d'église). Non testée sur un téléphone/émulateur |
 | 7–15 | Voir MASTER_PROMPT §12 | À faire |
 
 ## Décisions confirmées
@@ -26,6 +26,8 @@
 - Chaque modification est poussée sur la branche de travail ET sur `main` (consigne du commanditaire).
 
 ## Points ouverts
+- L'APK n'a jamais été lancée sur un appareil ou un émulateur (pas disponible ici) : test sur un vrai téléphone à faire par le commanditaire.
+- Icône et écran de démarrage par église : non faits (lot 6 bis).
 - Direct depuis le tableau de bord : Cloudflare Stream retenu (ADR-007), à chiffrer et vérifier avant le Lot 9.
 - Envoi d'e-mails (invitations, mot de passe oublié) : fournisseur à choisir (lot Notifications). Pour l'instant l'invitation se transmet à la main.
 - Comptes à créer par le commanditaire : Neon, Vercel (déploiement). Google Play Console et Apple Developer (voir ADR-006) quand on approchera de la publication.
