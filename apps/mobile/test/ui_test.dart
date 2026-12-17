@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show Size;
 import 'package:material_ui/material_ui.dart' show TextFormField;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jc_church_app/core/app_state.dart';
@@ -72,9 +73,12 @@ void main() {
     final s = await boot(t);
     await s.signIn('a@b.c', 'bon-mot-de-passe');
     await t.pumpAndSettle();
+    t.view.physicalSize = const Size(800, 3000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     await t.tap(find.text('Profil'));
     await t.pumpAndSettle();
-    expect(find.textContaining('Marie'), findsOneWidget);
+    expect(find.textContaining('marie@test.fr'), findsOneWidget);
     await t.tap(find.text('Se déconnecter'));
     await t.pumpAndSettle();
     expect(find.text('Se connecter'), findsOneWidget);

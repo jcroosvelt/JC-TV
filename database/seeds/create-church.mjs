@@ -12,7 +12,8 @@ const perms = [
   ["content.write", "Créer et modifier les contenus"], ["media.write", "Gérer directs, radio et médias"],
   ["finance.read", "Consulter dons et rapports"], ["moderation.write", "Modérer chats et signalements"],
 ];
-const roles = { church_admin: ["Administrateur", perms.map((p) => p[0])], pastor: ["Pasteur / prêtre", ["content.write", "members.manage"]],
+// requests.read (demandes confidentielles) est volontairement absent du rôle administrateur : à attribuer explicitement au pasteur/prêtre.
+const roles = { church_admin: ["Administrateur", perms.map((p) => p[0]).filter((c) => c !== "requests.read")], pastor: ["Pasteur / prêtre", ["content.write", "members.manage", "requests.read"]],
   treasurer: ["Trésorier", ["finance.read"]], media: ["Responsable média", ["media.write", "content.write"]],
   moderator: ["Modérateur", ["moderation.write"]], member: ["Membre", []] };
 const c = new pg.Client({ connectionString: DATABASE_URL });

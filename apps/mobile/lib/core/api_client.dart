@@ -80,4 +80,17 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> media() async =>
       ((await _send(() => _http.get(_uri('/api/media'), headers: _headers))) as List).cast<Map<String, dynamic>>();
+
+  /// Appel JSON générique (profil, demandes) : renvoie le corps décodé.
+  Future<dynamic> call(String method, String path, [Object? body]) {
+    final uri = _uri(path);
+    final b = body == null ? null : jsonEncode(body);
+    return _send(() => switch (method) {
+          'GET' => _http.get(uri, headers: _headers),
+          'POST' => _http.post(uri, headers: _headers, body: b ?? '{}'),
+          'PATCH' => _http.patch(uri, headers: _headers, body: b ?? '{}'),
+          'DELETE' => _http.delete(uri, headers: _headers),
+          _ => throw ArgumentError(method),
+        });
+  }
 }

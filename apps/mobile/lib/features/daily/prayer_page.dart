@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
+import '../member/member_pages.dart';
 import 'day_nav.dart';
 
 class PrayerPage extends StatefulWidget {
@@ -36,6 +37,14 @@ class _PrayerPageState extends State<PrayerPage> {
           Text(p['title'] as String, style: th.titleMedium),
           const SizedBox(height: 8),
           Text(p['body'] as String),
+        ],
+        if (s.config.modules.contains('requests')) ...[
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            icon: const Icon(Icons.volunteer_activism_outlined),
+            label: Text(t('sendPrayer')),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PrayerRequestPage())),
+          ),
         ],
       ]),
     );

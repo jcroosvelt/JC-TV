@@ -2,6 +2,7 @@
 
 ## [Non publié]
 ### Ajouté
+- Lot 10 : profil, changement de mot de passe, gestion des sessions, export de ses données, demande de suppression traitée par la gestion des membres (anonymisation si plus aucune église), intentions de prière et demandes pastorales confidentielles (permission requests.read, audit de chaque consultation, conservation limitée 365 / 180 jours), mur de prière anonyme sur consentement + validation ; migration 0007 ; tableau de bord et app mobile ; 25 tests.
 - Lot 9A : médias (direct, radio, enseignement/replay) avec droits d'usage obligatoires et adresses https uniquement, aucune clé de diffusion en base ; migration 0006 ; API /api/media ; tableau de bord (création, publication, passage en direct / fin de direct) ; onglet Direct de l'app avec lecteur audio/vidéo natif (video_player) ; 12 tests ; APK 31,6 Mo.
 - Lot 8 : événements (brouillon/publié/annulé, lieu, capacité, inscriptions ouvertes/fermées, liste des inscrits tracée dans l'audit) et groupes/ministères ; migration 0005 ; API /api/events, /api/events/:id/register, /api/groups ; formulaires du tableau de bord ; écran mobile Activités ; 17 tests.
 - Base Neon de production `jc-tv` (migrations appliquées, sans donnée de démonstration) et script `create-church` pour créer une vraie église.

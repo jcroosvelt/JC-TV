@@ -190,4 +190,12 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  /// Recharge l'utilisateur connecté (après modification du profil).
+  Future<void> refreshMe() async {
+    try {
+      me = await api.me();
+      notifyListeners();
+    } on ApiException {/* inchangé */}
+  }
 }

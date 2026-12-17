@@ -15,3 +15,10 @@ Principes (détail : MASTER_PROMPT §8) :
 - Permissions vérifiées côté serveur ; anti-élévation : seul `church.manage` peut créer un administrateur.
 - Audit : connexion, création et acceptation d'invitation (sans secret).
 - **Limites connues :** pas de limitation par IP (à ajouter derrière Vercel), pas de 2FA, pas de récupération de mot de passe.
+
+## Données personnelles et demandes confidentielles (Lot 10)
+- **Accès :** intentions de prière et demandes pastorales visibles uniquement par leur auteur et par la permission `requests.read`. Le rôle administrateur ne la reçoit PAS par défaut (script `create-church`) ; elle est donnée au pasteur/prêtre. Chaque consultation de la boîte de réception est écrite dans `audit_logs` (jamais le contenu).
+- **Publication :** une intention n'apparaît sur le mur de prière que si l'auteur a coché le consentement (enregistré dans `consent_records`) ET qu'un responsable l'a approuvée ; le mur est anonyme (aucun auteur). Une contrainte en base interdit toute approbation sans consentement.
+- **Conservation :** 365 jours (intentions) et 180 jours (demandes pastorales) par défaut, `purgeExpiredRequests` supprime les demandes dépassées. **La purge n'est pas encore planifiée automatiquement** (tâches asynchrones, Lot 11) : à lancer manuellement d'ici là.
+- **Droits :** modification du profil, export JSON de ses données (journalisé), demande de suppression. Le traitement efface les demandes, inscriptions, consentements et l'appartenance, ferme les sessions et anonymise l'identité seulement si la personne n'appartient à aucune autre église. Le journal d'audit est conservé (identifiants seulement).
+- **Limites :** un compte est global (e-mail unique) : un changement de mot de passe vaut pour toutes les églises où il est membre ; aucune collecte de date de naissance ; l'application n'est pas un service d'urgence (avertissement affiché) ; aucune revue juridique (RGPD ou autre loi locale) n'a été faite : à valider avec un juriste avant publication.

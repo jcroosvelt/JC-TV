@@ -1,7 +1,7 @@
 # État du projet
 
 **Dernière mise à jour :** 2026-12-17
-**Phase :** Lot 9 (partie A) — Médias et bibliothèque (livré, à valider)
+**Phase :** Lot 10 — Espace membre et demandes (livré, à valider)
 
 ## Lots
 | Lot | Intitulé | État |
@@ -18,7 +18,8 @@
 | 8 | Calendrier et communautés : événements, inscriptions avec capacité, groupes/ministères | Livré : 13 tests serveur + 4 tests Flutter. Hors périmètre pour l'instant : localisation sur carte, rappels, adhésion à un groupe |
 | 9A | Médias : directs (planifié/en cours/terminé), radio, enseignements/replays, droits obligatoires, lecteur audio/vidéo natif | Livré : 9 tests serveur + 3 tests Flutter ; APK 31,6 Mo (+1,7 Mo du lecteur). Lecture d'adresses https fournies par l'église |
 | 9B | Émettre la caméra depuis le tableau de bord (Cloudflare Stream) | **Non commencé** : exige compte Cloudflare, jeton d'API, tarifs vérifiés et budget validé (ADR-007) |
-| 10–15 | Voir MASTER_PROMPT §12 | À faire |
+| 10 | Espace membre : profil, mot de passe, sessions, intentions de prière (privées par défaut, mur anonyme sur consentement et validation), assistance pastorale (rendez-vous, rappel, cérémonie), export et suppression de données, conservation limitée | Livré : 20 tests serveur + 5 tests Flutter. Non fait : envoi d'e-mails, purge planifiée automatique (Lot 11), formulaires de cérémonie configurables par église, anniversaires (non collectés volontairement) |
+| 11–15 | Voir MASTER_PROMPT §12 | À faire |
 
 ## Décisions confirmées
 - Une application par église, code commun réutilisable (ADR-001).

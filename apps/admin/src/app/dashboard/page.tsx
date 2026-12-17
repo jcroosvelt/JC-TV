@@ -7,16 +7,23 @@ type Cfg = { name: string; theme: { primary?: string; secondary?: string }; lang
 type Ev = { id: string; title: string; location: string; startsAt: string; capacity: number | null; registrationOpen: boolean; status: string; registeredCount: number };
 type Grp = { id: string; name: string; kind: string; schedule: string; location: string; status: string };
 type Med = { id: string; kind: string; title: string; mediaType: string; liveStatus: string | null; status: string; rights: string };
+type PrayerReq = { id: string; body: string; category: string; sharePublic: boolean; moderation: string; status: string; displayName: string };
+type PastoralReq = { id: string; kind: string; subject: string; message: string; contactPreference: string; contactValue: string; status: string; response: string; displayName: string; email: string };
+type DelReq = { id: string; reason: string; displayName: string; email: string };
 type Ann = { id: string; title: string; body: string; status: string; urgent: boolean };
 const STATUS: Record<string, string> = { draft: "brouillon", published: "publiée", archived: "archivée" };
 const EV_STATUS: Record<string, string> = { draft: "brouillon", published: "publié", cancelled: "annulé" };
 const KIND: Record<string, string> = { live: "direct", radio: "radio", teaching: "enseignement" };
 const LIVE: Record<string, string> = { scheduled: "planifié", live: "en cours", ended: "terminé" };
+const PK: Record<string, string> = { appointment: "Rendez-vous", callback: "Rappel", ceremony: "Cérémonie", other: "Autre" };
+const PS: Record<string, string> = { new: "reçue", scheduled: "planifiée", done: "traitée", cancelled: "annulée" };
 const MODULES: [string, string][] = [["home", "Accueil"], ["live", "Direct"], ["radio", "Radio"], ["reading", "Lecture du jour"], ["prayer", "Prière"],
-  ["events", "Calendrier"], ["groups", "Groupes"], ["teachings", "Enseignements"], ["songs", "Chants"], ["news", "Actualités"], ["bible", "Bible"]];
+  ["events", "Calendrier"], ["groups", "Groupes"], ["teachings", "Enseignements"], ["songs", "Chants"], ["news", "Actualités"], ["bible", "Bible"],
+  ["requests", "Intentions de prière"], ["pastoral", "Assistance pastorale"]];
 
 export default function Dashboard() {
   const [me, setMe] = useState<Me | null>(null); const [cfg, setCfg] = useState<Cfg | null>(null); const [anns, setAnns] = useState<Ann[]>([]); const [evs, setEvs] = useState<Ev[]>([]); const [grps, setGrps] = useState<Grp[]>([]); const [meds, setMeds] = useState<Med[]>([]);
+  const [box, setBox] = useState<{ prayer: PrayerReq[]; pastoral: PastoralReq[] } | null>(null); const [dels, setDels] = useState<DelReq[]>([]); const [replies, setReplies] = useState<Record<string, string>>({});
   const [regs, setRegs] = useState<{ id: string; list: { displayName: string; email: string }[] } | null>(null);
   const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   const can = (p: string) => !!me?.permissions.includes(p);
@@ -27,6 +34,8 @@ export default function Dashboard() {
       setCfg(await api<Cfg>("/api/config"));
       const q = m.permissions.includes("content.write") ? "?all=1" : "";
       setAnns(await api<Ann[]>("/api/announcements" + q));
+      if (m.permissions.includes("requests.read")) setBox(await api("/api/admin/requests"));
+      if (m.permissions.includes("members.manage")) setDels(await api<DelReq[]>("/api/admin/deletion-requests"));
       if (m.permissions.includes("media.write")) setMeds(await api<Med[]>("/api/media?all=1"));
       if (m.permissions.includes("content.write")) { setEvs(await api<Ev[]>("/api/events" + q)); setGrps(await api<Grp[]>("/api/groups" + q)); }
     } catch (x) { if ((x as { status?: number }).status === 401) location.href = "/login"; else setErr((x as Error).message); }
@@ -112,6 +121,52 @@ export default function Dashboard() {
               {x.kind === "live" && x.liveStatus !== "live" && <button style={css.btn2} onClick={() => run(() => api(`/api/media/${x.id}`, { method: "PATCH", body: JSON.stringify({ liveStatus: "live", status: "published" }) }), "Direct démarré.")}>Passer en direct</button>}
               {x.kind === "live" && x.liveStatus === "live" && <button style={css.btn2} onClick={() => run(() => api(`/api/media/${x.id}`, { method: "PATCH", body: JSON.stringify({ liveStatus: "ended" }) }), "Direct terminé.")}>Terminer le direct</button>}
               {x.status !== "archived" && <button style={css.btn2} onClick={() => run(() => api(`/api/media/${x.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) }), "Archivé.")}>Archiver</button>}
+            </div>
+          </div>
+        ))}
+      </section>}
+
+      {can("requests.read") && box && <section style={css.card}>
+        <h2>Demandes confidentielles</h2>
+        <p style={{ fontSize: 13 }}>Visible uniquement par les personnes autorisées. Chaque consultation est enregistrée. Ne copiez pas ces informations hors de l'église.</p>
+        <h3>Demandes pastorales</h3>
+        {box.pastoral.length === 0 && <p>Aucune demande en cours.</p>}
+        {box.pastoral.map((r) => (
+          <div key={r.id} style={{ borderTop: "1px solid #eef1f7", padding: "10px 0" }}>
+            <strong>{PK[r.kind] ?? r.kind} — {r.subject}</strong> <em>({PS[r.status] ?? r.status})</em> — {r.displayName} ({r.email})
+            <div style={{ whiteSpace: "pre-wrap" }}>{r.message}</div>
+            <div style={{ fontSize: 13 }}>Contact : {r.contactPreference === "app" ? "via l'application" : `${r.contactPreference} ${r.contactValue}`}</div>
+            <textarea style={{ ...css.input, minHeight: 50 }} placeholder="Réponse visible par la personne" value={replies[r.id] ?? r.response} onChange={(e) => setReplies({ ...replies, [r.id]: e.target.value })} aria-label="Réponse" />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button style={css.btn2} onClick={() => run(() => api(`/api/pastoral-requests/${r.id}`, { method: "PATCH", body: JSON.stringify({ status: "scheduled", response: replies[r.id] ?? r.response }) }), "Planifiée.")}>Planifier / répondre</button>
+              <button style={css.btn2} onClick={() => run(() => api(`/api/pastoral-requests/${r.id}`, { method: "PATCH", body: JSON.stringify({ status: "done", response: replies[r.id] ?? r.response }) }), "Traitée.")}>Marquer traitée</button>
+            </div>
+          </div>
+        ))}
+        <h3>Intentions de prière</h3>
+        {box.prayer.length === 0 && <p>Aucune intention.</p>}
+        {box.prayer.map((p) => (
+          <div key={p.id} style={{ borderTop: "1px solid #eef1f7", padding: "10px 0" }}>
+            <div style={{ whiteSpace: "pre-wrap" }}>{p.body}</div>
+            <div style={{ fontSize: 13 }}>{p.displayName} — {p.sharePublic ? `partage public demandé (${p.moderation === "approved" ? "affichée" : p.moderation === "rejected" ? "refusée" : "à valider"})` : "privée"}</div>
+            <div style={{ marginTop: 6, display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {p.status === "new" && <button style={css.btn2} onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ status: "prayed" }) }), "Marquée priée.")}>Priée</button>}
+              {p.sharePublic && p.moderation === "pending" && <button style={css.btn2} onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ moderation: "approved" }) }), "Affichée sur le mur.")}>Approuver pour le mur (anonyme)</button>}
+              {p.sharePublic && p.moderation === "pending" && <button style={css.btn2} onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ moderation: "rejected" }) }), "Refusée.")}>Refuser</button>}
+              <button style={css.btn2} onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) }), "Archivée.")}>Archiver</button>
+            </div>
+          </div>
+        ))}
+      </section>}
+      {can("members.manage") && <section style={css.card}>
+        <h2>Demandes de suppression de compte</h2>
+        {dels.length === 0 && <p>Aucune demande.</p>}
+        {dels.map((d) => (
+          <div key={d.id} style={{ borderTop: "1px solid #eef1f7", padding: "10px 0" }}>
+            <strong>{d.displayName}</strong> ({d.email}){d.reason ? ` — ${d.reason}` : ""}
+            <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
+              <button style={css.btn2} onClick={() => { if (confirm(`Supprimer définitivement les données de ${d.displayName} ?`)) void run(() => api(`/api/admin/deletion-requests/${d.id}`, { method: "POST", body: JSON.stringify({ decision: "process" }) }), "Données supprimées."); }}>Supprimer ses données</button>
+              <button style={css.btn2} onClick={() => run(() => api(`/api/admin/deletion-requests/${d.id}`, { method: "POST", body: JSON.stringify({ decision: "reject" }) }), "Demande refusée.")}>Refuser</button>
             </div>
           </div>
         ))}

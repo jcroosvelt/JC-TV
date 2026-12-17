@@ -17,7 +17,7 @@ const _reading = {'date': '2026-12-20', 'reference': 'Jean 3, 16-18', 'translati
   'body': 'Car Dieu a tant aimé le monde.', 'meditation': 'L\'amour d\'abord.', 'commentary': 'Une note.', 'commentaryAuthor': 'Père Jean', 'status': 'published'};
 const _prayer = {'date': '2026-12-20', 'title': 'Prière du matin', 'body': 'Seigneur, merci.', 'status': 'published'};
 
-MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map<String, dynamic>>? anns, List<String>? log}) {
+MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map<String, dynamic>>? anns, List<String>? log, List<Map<String, dynamic>>? sent}) {
   final events = <Map<String, dynamic>>[
     {'id': 'e1', 'title': 'Veillée de prière', 'description': '', 'location': 'Temple', 'startsAt': '2030-12-31T20:00:00.000Z', 'endsAt': null, 'capacity': 2, 'registrationOpen': true, 'status': 'published', 'registeredCount': 1, 'registered': false},
     {'id': 'e2', 'title': 'Pique-nique', 'description': '', 'location': '', 'startsAt': '2030-12-30T10:00:00.000Z', 'endsAt': null, 'capacity': 1, 'registrationOpen': true, 'status': 'published', 'registeredCount': 1, 'registered': false},
@@ -33,7 +33,7 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
         final b = jsonDecode(req.body) as Map;
         return (b['password'] == 'bon-mot-de-passe' && b['client'] == 'mobile')
             ? j({'token': 'tok123'}) : j({'error': 'Identifiants invalides.'}, 401);
-      case 'GET /api/auth/me': return authed ? j({'user': {'displayName': 'Marie'}, 'role': 'member', 'permissions': []}) : j({'error': 'x'}, 401);
+      case 'GET /api/auth/me': return authed ? j({'user': {'displayName': 'Marie', 'email': 'marie@test.fr'}, 'role': 'member', 'permissions': []}) : j({'error': 'x'}, 401);
       case 'GET /api/announcements':
         return authed ? j(anns ?? [{'id': '1', 'title': 'Culte dimanche', 'body': 'À 9h', 'urgent': true}]) : j({'error': 'x'}, 401);
       case 'GET /api/daily':
@@ -56,6 +56,24 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
           {'id': 'm3', 'kind': 'teaching', 'mediaType': 'audio', 'title': 'La grâce', 'description': 'Série', 'speaker': 'Pasteur Jean', 'playbackUrl': 'https://x.test/a.mp3', 'thumbnailUrl': null, 'rights': 'Droits réservés à l\'église', 'liveStatus': null, 'scheduledAt': null},
           {'id': 'm4', 'kind': 'radio', 'mediaType': 'audio', 'title': 'Radio de l\'église', 'description': '', 'speaker': '', 'playbackUrl': 'https://x.test/r', 'thumbnailUrl': null, 'rights': 'r', 'liveStatus': null, 'scheduledAt': null},
         ]) : j({'error': 'x'}, 401);
+      case 'GET /api/me/deletion': return j(null as dynamic);
+      case 'POST /api/me/deletion': return j({'id': 'd1', 'status': 'pending'}, 201);
+      case 'GET /api/me/export': return j({'profile': {'email': 'a@b.c'}, 'prayerRequests': []});
+      case 'PATCH /api/me/profile': return j({'displayName': 'Nouveau', 'locale': 'ht'});
+      case 'POST /api/me/password':
+        final b = jsonDecode(req.body) as Map;
+        return (b['next'] as String).length < 10 ? j({'error': 'Mot de passe : 10 caractères minimum.'}, 400) : j({'revokedSessions': 1});
+      case 'GET /api/prayer-requests/wall': return j([{'id': 'w1', 'body': 'Pour la paix', 'category': 'family'}]);
+      case 'POST /api/prayer-requests':
+        sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return j({'id': 'p1'}, 201);
+      case 'POST /api/pastoral-requests':
+        sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return j({'id': 'r1'}, 201);
+      case 'GET /api/me/requests':
+        return j({'prayer': [{'id': 'p1', 'body': 'Mon intention', 'category': 'general', 'sharePublic': true, 'moderation': 'pending', 'status': 'new'}],
+          'pastoral': [{'id': 'r1', 'kind': 'ceremony', 'subject': 'Baptême', 'message': '', 'contactPreference': 'app', 'contactValue': '', 'status': 'scheduled', 'response': 'Samedi 10 h'}]});
+      case 'POST /api/pastoral-requests/r1/cancel': return j({'ok': true});
       case 'POST /api/auth/logout': return j({'ok': true});
     }
     return j({'error': 'inconnu'}, 404);

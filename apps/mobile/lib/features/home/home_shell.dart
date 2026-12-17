@@ -6,6 +6,7 @@ import '../activities/activities_page.dart';
 import '../bible/bible_page.dart';
 import '../daily/prayer_page.dart';
 import '../media/media_page.dart';
+import '../member/member_pages.dart';
 import 'announcements_page.dart';
 
 class _Tab {
@@ -70,7 +71,7 @@ class _HomeShellState extends State<HomeShell> {
         'prayer' => const PrayerPage(),
         'activities' => const ActivitiesPage(),
         'live' => const MediaPage(),
-        'profile' => _ProfilePage(),
+        'profile' => const ProfilePage(),
         _ => Center(child: Text(t('comingSoon'))),
       },
       bottomNavigationBar: tabs.length < 2
@@ -81,19 +82,5 @@ class _HomeShellState extends State<HomeShell> {
               destinations: [for (final x in tabs) NavigationDestination(icon: Icon(x.icon), label: t(x.key))],
             ),
     );
-  }
-}
-
-class _ProfilePage extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    final t = Strings(s.lang);
-    final user = (s.me?['user'] as Map?)?['displayName'] ?? '';
-    return ListView(padding: const EdgeInsets.all(24), children: [
-      Text('${t('signedInAs')} $user'),
-      const SizedBox(height: 24),
-      OutlinedButton(onPressed: s.signOut, child: Text(t('signOut'))),
-    ]);
   }
 }
