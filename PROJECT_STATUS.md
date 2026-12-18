@@ -51,6 +51,6 @@
 - `pnpm --filter @jc-tv/database test` : tests d'isolation (PostgreSQL requis, voir database/README.md).
 
 ## Première église en production : Saint Jude De Meyotte (« Saint Jude TV »)
-- Base Neon `jc-tv` : église créée (slug `saint-jude-meyotte`, fuseau America/Port-au-Prince, langues fr/ht), 6 rôles et leurs permissions. Aucun utilisateur ni contenu.
+- Base Neon `jc-tv` : église créée (slug `saint-jude-meyotte`, fuseau America/Port-au-Prince, langue fr uniquement), 6 rôles et leurs permissions. Aucun utilisateur ni contenu.
 - `churches/saint-jude-meyotte/church.json` : nom de l'app « Saint Jude TV », identifiant `online.jcmultimedia.saintjude` (**définitif une fois publié**, à confirmer), `apiBaseUrl` encore factice : à remplacer par l'adresse Vercel réelle avant de fabriquer l'APK.
 - Reste à faire : premier administrateur (e-mail à fournir), déploiement Vercel (`DATABASE_URL`, `CHURCH_SLUG=saint-jude-meyotte`, `CRON_SECRET`), logo/icône, textes bibliques réels.
