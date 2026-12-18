@@ -7,6 +7,10 @@ abstract class SessionStore {
   Future<void> clearToken();
   Future<String?> readConfigCache();
   Future<void> saveConfigCache(String json);
+  /// Cache de contenus (lectures, annonces, événements, médias). Vidé à la déconnexion.
+  Future<String?> readCache(String key);
+  Future<void> writeCache(String key, String json);
+  Future<void> clearCache();
 }
 
 class SecureSessionStore implements SessionStore {
@@ -21,11 +25,23 @@ class SecureSessionStore implements SessionStore {
   Future<String?> readConfigCache() => _s.read(key: 'config');
   @override
   Future<void> saveConfigCache(String j) => _s.write(key: 'config', value: j);
+  @override
+  Future<String?> readCache(String key) => _s.read(key: 'cache:$key');
+  @override
+  Future<void> writeCache(String key, String json) => _s.write(key: 'cache:$key', value: json);
+  @override
+  Future<void> clearCache() async {
+    final all = await _s.readAll();
+    for (final k in all.keys.where((k) => k.startsWith('cache:'))) {
+      await _s.delete(key: k);
+    }
+  }
 }
 
 class MemorySessionStore implements SessionStore {
   String? token;
   String? config;
+  final Map<String, String> cache = {};
   @override
   Future<String?> readToken() async => token;
   @override
@@ -36,4 +52,10 @@ class MemorySessionStore implements SessionStore {
   Future<String?> readConfigCache() async => config;
   @override
   Future<void> saveConfigCache(String j) async => config = j;
+  @override
+  Future<String?> readCache(String key) async => cache[key];
+  @override
+  Future<void> writeCache(String key, String json) async => cache[key] = json;
+  @override
+  Future<void> clearCache() async => cache.clear();
 }

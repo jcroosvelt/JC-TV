@@ -6,6 +6,9 @@ class Strings {
 
   static const _t = <String, Map<String, String>>{
     'fr': {
+      'offlineSince': 'Hors ligne — données du', 'offlineNever': 'Hors ligne — aucune donnée enregistrée sur ce téléphone.',
+      'offlineStale': 'Ces informations ont plus de 3 jours et peuvent être périmées.',
+      'offlineAction': 'Cette action demande une connexion : rien n\'a été envoyé.',
       'payOnline': 'Payer en ligne', 'refreshStatus': 'Actualiser le statut', 'openLinkFailed': 'Impossible d\'ouvrir la page de paiement.',
       'onlineNote': 'Vous serez redirigé vers le service de paiement, hors de l\'application : n\'y saisissez jamais vos informations ailleurs. Votre paiement n\'est confirmé qu\'après réponse du service de paiement.',
       'onlinePayPending': 'Page de paiement ouverte. Après paiement, revenez ici et touchez « Actualiser le statut » : la commande sera marquée payée seulement après confirmation.',

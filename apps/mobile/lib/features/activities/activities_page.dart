@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../ui/offline_notice.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
 
@@ -33,8 +34,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     return RefreshIndicator(
       onRefresh: s.loadActivities,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        if (s.activitiesOffline)
-          Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(t('networkError'), style: TextStyle(color: Theme.of(context).colorScheme.error))),
+        if (s.activitiesOffline) const OfflineNotice(section: 'events'),
         if (s.activitiesError != null)
           Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(s.activitiesError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
         if (m.contains('events')) ...[
@@ -91,9 +91,9 @@ class _EventCard extends StatelessWidget {
                   }()),
             const SizedBox(height: 8),
             if (registered)
-              OutlinedButton(onPressed: () => s.toggleRegistration(event), child: Text('${t('registered')} — ${t('unregister')}'))
+              OutlinedButton(onPressed: s.activitiesOffline ? null : () => s.toggleRegistration(event), child: Text('${t('registered')} — ${t('unregister')}'))
             else
-              FilledButton(onPressed: full ? null : () => s.toggleRegistration(event), child: Text(full ? t('full') : t('register'))),
+              FilledButton(onPressed: full || s.activitiesOffline ? null : () => s.toggleRegistration(event), child: Text(full ? t('full') : t('register'))),
           ],
         ]),
       ),

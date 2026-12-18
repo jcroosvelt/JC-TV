@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../ui/offline_notice.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../../ui/palette.dart';
@@ -208,14 +209,7 @@ class _HomePageState extends State<HomePage> {
             style: th.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
-          if (s.announcementsOffline)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                t('networkError'),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
+          if (s.announcementsOffline) const OfflineNotice(section: 'announcements'),
           if (s.announcements.isEmpty && !s.announcementsOffline)
             Text(t('noAnnouncements'), style: TextStyle(color: p.muted)),
           for (final a in s.announcements) _AnnouncementCard(a: a),

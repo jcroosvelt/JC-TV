@@ -14,7 +14,48 @@ class AppState extends ChangeNotifier {
   /// Chargeur de la Bible embarquée (remplaçable dans les tests).
   final BibleLoader bibleLoader;
   String? selectedBibleId; // traduction choisie par l'utilisateur (pour la session)
-  AppState({required this.api, required this.store, BibleLoader? bibleLoader}) : bibleLoader = bibleLoader ?? loadBundledBibles;
+  /// Horloge remplaçable dans les tests.
+  final DateTime Function() clock;
+  AppState({required this.api, required this.store, BibleLoader? bibleLoader, DateTime Function()? clock})
+      : bibleLoader = bibleLoader ?? loadBundledBibles,
+        clock = clock ?? DateTime.now;
+
+  /// Date de la dernière synchronisation réussie de chaque rubrique (clé : daily, announcements, events, media).
+  /// Sert d'indicateur de fraîcheur quand les données viennent du cache.
+  final Map<String, DateTime> syncedAt = {};
+  /// Au-delà, un contenu en cache n'est plus restauré (lectures et annonces trop anciennes).
+  static const cacheMaxAge = Duration(days: 30);
+  /// Au-delà, l'affichage prévient que les données peuvent être périmées.
+  static const staleAfter = Duration(hours: 72);
+  bool isStale(String key) {
+    final t = syncedAt[key];
+    return t != null && clock().difference(t) > staleAfter;
+  }
+
+  Future<void> _remember(String key, Object data) async {
+    final now = clock();
+    syncedAt[key] = now;
+    try {
+      await store.writeCache(key, jsonEncode({'v': 1, 'savedAt': now.toUtc().toIso8601String(), 'data': data}));
+    } catch (_) {/* le cache est facultatif : une erreur d'écriture ne doit jamais casser l'écran */}
+  }
+
+  /// Relit le cache d'une rubrique ; null s'il est absent, illisible ou trop ancien.
+  Future<dynamic> _recall(String key) async {
+    try {
+      final raw = await store.readCache(key);
+      if (raw == null) return null;
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      final at = DateTime.parse(m['savedAt'] as String).toLocal();
+      if (m['v'] != 1 || clock().difference(at) > cacheMaxAge) return null;
+      syncedAt[key] = at;
+      return m['data'];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static List<Map<String, dynamic>> _maps(dynamic v) => (v as List).map((e) => (e as Map).cast<String, dynamic>()).toList();
 
   ChurchConfig config = ChurchConfig.fallback;
   bool configFromCache = false;
@@ -110,6 +151,10 @@ class AppState extends ChangeNotifier {
     groups = [];
     media = [];
     daily = null;
+    syncedAt.clear();
+    try {
+      await store.clearCache(); // le contenu en cache dépend du compte : il ne reste pas sur l'appareil
+    } catch (_) {}
     auth = AuthStatus.signedOut;
     notifyListeners();
   }
@@ -119,14 +164,34 @@ class AppState extends ChangeNotifier {
     try {
       daily = await api.daily(date);
       dailyOffline = false;
+      await _rememberDaily(daily!);
     } on ApiException catch (e) {
       if (e.status == 401) {
         await signOut();
         return;
       }
       dailyOffline = true;
+      final c = await _recallDaily(date);
+      if (c != null) daily = c;
     }
     notifyListeners();
+  }
+
+  // Lectures et prières : on garde les 7 dernières dates consultées.
+  Future<void> _rememberDaily(Map<String, dynamic> d) async {
+    final all = Map<String, dynamic>.from(((await _recall('daily')) as Map?) ?? {});
+    all[d['date'] as String] = d;
+    final keep = (all.keys.toList()..sort()).reversed.take(7).toList();
+    await _remember('daily', {for (final k in keep) k: all[k]});
+  }
+
+  Future<Map<String, dynamic>?> _recallDaily(String? date) async {
+    final all = ((await _recall('daily')) as Map?)?.cast<String, dynamic>();
+    if (all == null || all.isEmpty) return null;
+    final now = clock();
+    final want = date ?? '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final hit = all[want];
+    return hit == null ? null : (hit as Map).cast<String, dynamic>();
   }
 
   /// Jour voisin du jour affiché (delta = -1 ou +1), calculé sur la date ISO sans fuseau.
@@ -140,12 +205,17 @@ class AppState extends ChangeNotifier {
     try {
       announcements = await api.announcements();
       announcementsOffline = false;
+      await _remember('announcements', announcements);
     } on ApiException catch (e) {
       if (e.status == 401) {
         await signOut();
         return;
       }
       announcementsOffline = true;
+      if (announcements.isEmpty) {
+        final c = await _recall('announcements');
+        if (c != null) announcements = _maps(c);
+      }
     }
     notifyListeners();
   }
@@ -156,12 +226,18 @@ class AppState extends ChangeNotifier {
       if (config.modules.contains('events')) events = await api.events();
       if (config.modules.contains('groups')) groups = await api.groups();
       activitiesOffline = false;
+      // Sans « registered » : l'inscription de la personne n'est pas gardée hors ligne.
+      await _remember('events', [for (final e in events) {...e}..remove('registered')]);
     } on ApiException catch (e) {
       if (e.status == 401) {
         await signOut();
         return;
       }
       activitiesOffline = true;
+      if (events.isEmpty) {
+        final c = await _recall('events');
+        if (c != null) events = _maps(c);
+      }
     }
     notifyListeners();
   }
@@ -191,12 +267,18 @@ class AppState extends ChangeNotifier {
     try {
       media = await api.media();
       mediaOffline = false;
+      await _remember('media', media);
     } on ApiException catch (e) {
       if (e.status == 401) {
         await signOut();
         return;
       }
       mediaOffline = true;
+      if (media.isEmpty) {
+        final c = await _recall('media');
+        // Hors ligne, on ne peut pas savoir si un direct est en cours : on ne garde que le contenu sans état temps réel.
+        if (c != null) media = [for (final m in _maps(c)) if (m['kind'] != 'live' || m['liveStatus'] == 'ended') m];
+      }
     }
     notifyListeners();
   }

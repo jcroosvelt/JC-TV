@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../../ui/offline_notice.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../member/member_pages.dart';
@@ -32,7 +33,7 @@ class _PrayerPageState extends State<PrayerPage> {
       child: ListView(padding: const EdgeInsets.all(16), children: [
         Text(t('prayerOfDay'), style: th.headlineSmall),
         const DayNav(),
-        if (s.dailyOffline) Text(t('networkError'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        if (s.dailyOffline) const OfflineNotice(section: 'daily'),
         if (p == null && !s.dailyOffline) Text(t('noPrayer')) else if (p != null) ...[
           Text(p['title'] as String, style: th.titleMedium),
           const SizedBox(height: 8),

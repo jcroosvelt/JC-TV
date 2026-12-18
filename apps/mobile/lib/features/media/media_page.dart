@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 import 'live_chat.dart';
+import '../../ui/offline_notice.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../activities/activities_page.dart' show formatWhen;
@@ -46,8 +47,7 @@ class _MediaPageState extends State<MediaPage> {
     return RefreshIndicator(
       onRefresh: s.loadMedia,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        if (s.mediaOffline)
-          Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(t('networkError'), style: TextStyle(color: Theme.of(context).colorScheme.error))),
+        if (s.mediaOffline) const OfflineNotice(section: 'media'),
         if (m.contains('live')) _LiveHero(item: now.isEmpty ? null : now.first, next: soon.isEmpty ? null : soon.first),
         if (nothing) Text(t('noMedia')),
         section(t('liveNow'), now.length > 1 ? now.sublist(1) : const []),
