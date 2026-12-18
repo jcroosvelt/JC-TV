@@ -54,3 +54,4 @@
 - Base Neon `jc-tv` : église créée (slug `saint-jude-meyotte`, fuseau America/Port-au-Prince, langue fr uniquement), 6 rôles et leurs permissions. Aucun utilisateur ni contenu.
 - `churches/saint-jude-meyotte/church.json` : nom de l'app « Saint Jude TV », identifiant `online.jcmultimedia.saintjude` (**définitif une fois publié**, à confirmer), `apiBaseUrl` encore factice : à remplacer par l'adresse Vercel réelle avant de fabriquer l'APK.
 - Reste à faire : premier administrateur (e-mail à fournir), déploiement Vercel (`DATABASE_URL`, `CHURCH_SLUG=saint-jude-meyotte`, `CRON_SECRET`), logo/icône, textes bibliques réels.
+- Premier administrateur : j.roosvelt11@gmail.com (demandé par le commanditaire). Page `/invitation#token=…` ajoutée : la personne choisit son propre mot de passe. L'invitation (valable 7 jours, usage unique) se crée juste après le déploiement Vercel.
