@@ -12,6 +12,10 @@ export async function healthReport() {
       DATABASE_URL_was_dirty: false,
       DATABASE_URL_host_ok: false,
       DATABASE_URL_database: "",
+      DATABASE_URL_host_length: 0,
+      DATABASE_URL_host_tail: "",
+      DATABASE_URL_host_bad_chars: [] as string[],
+      DATABASE_URL_scheme: "",
       CHURCH_SLUG: !!process.env.CHURCH_SLUG,
       CRON_SECRET: (process.env.CRON_SECRET ?? "").length >= 16,
     },
@@ -24,6 +28,10 @@ export async function healthReport() {
     const u = new URL(clean);
     r.env.DATABASE_URL_has_password = !!u.password;
     r.env.DATABASE_URL_host_ok = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname);
+    r.env.DATABASE_URL_scheme = u.protocol;
+    r.env.DATABASE_URL_host_length = u.hostname.length;
+    r.env.DATABASE_URL_host_tail = u.hostname.split(".").slice(1).join(".").slice(0, 60);
+    r.env.DATABASE_URL_host_bad_chars = [...new Set([...u.hostname].filter((c) => !/[a-z0-9.-]/i.test(c)).map((c) => "U+" + c.codePointAt(0)!.toString(16)))].slice(0, 10);
     r.env.DATABASE_URL_database = u.pathname.replace(/^\//, "").slice(0, 30);
   } catch { /* adresse invalide : les booléens restent false */ }
   const code = (e: unknown) => String((e as { code?: string })?.code ?? (e instanceof Error ? e.name : "inconnu")).slice(0, 40);
