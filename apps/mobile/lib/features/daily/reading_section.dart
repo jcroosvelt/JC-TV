@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
+import '../../ui/offline_notice.dart';
 import 'day_nav.dart';
 
 /// Lecture du jour, méditation et commentaire (attribué à son auteur), avec traduction et source affichées.
@@ -19,7 +20,8 @@ class ReadingSection extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(t('readingOfDay'), style: th.headlineSmall),
           const DayNav(),
-          if (r == null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(t('noReading'))) else ...[
+          if (s.dailyOffline) const OfflineNotice(section: 'daily'),
+          if (r == null && s.dailyOffline) const SizedBox.shrink() else if (r == null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(t('noReading'))) else ...[
             Text(r['reference'] as String, style: th.titleMedium),
             const SizedBox(height: 8),
             Text(r['body'] as String),
