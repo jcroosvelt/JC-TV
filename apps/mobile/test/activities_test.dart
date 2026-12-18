@@ -14,7 +14,7 @@ void main() {
     await t.pumpAndSettle();
     await s.signIn('a@b.c', 'bon-mot-de-passe');
     await t.pumpAndSettle();
-    await t.tap(find.text('Activités'));
+    await t.tap(find.text('Activités').last);
     await t.pumpAndSettle();
     expect(find.text('Veillée de prière'), findsOneWidget);
     expect(find.text('Chorale'), findsOneWidget);
@@ -28,7 +28,7 @@ void main() {
     await t.pumpAndSettle();
     await s.signIn('a@b.c', 'bon-mot-de-passe');
     await t.pumpAndSettle();
-    await t.tap(find.text('Activités'));
+    await t.tap(find.text('Activités').last);
     await t.pumpAndSettle();
     await t.tap(find.text('S\'inscrire').first);
     await t.pumpAndSettle();

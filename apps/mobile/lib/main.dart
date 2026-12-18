@@ -8,16 +8,40 @@ import 'core/session_store.dart';
 import 'core/strings.dart';
 import 'features/auth/login_page.dart';
 import 'features/home/home_shell.dart';
+import 'ui/palette.dart';
 
 void main() {
   final state = AppState(api: ApiClient(baseUrl: BuildConfig.apiBaseUrl), store: SecureSessionStore());
   runApp(ChurchApp(state: state));
 }
 
-ThemeData buildTheme(ChurchConfig c, Brightness b) => ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: c.primary, secondary: c.secondary, brightness: b),
-    );
+ThemeData buildTheme(ChurchConfig c, Brightness b) {
+  final seeded = ColorScheme.fromSeed(seedColor: c.primary, secondary: c.secondary, brightness: b);
+  // En thème clair, la couleur de l'église est utilisée telle quelle (la teinte « tonale » de Material l'éteindrait).
+  final scheme = b == Brightness.light
+      ? seeded.copyWith(primary: c.primary, onPrimary: ThemeData.estimateBrightnessForColor(c.primary) == Brightness.dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000), secondary: c.secondary)
+      : seeded;
+  final p = Palette(scheme.primary, scheme.secondary, dark: b == Brightness.dark);
+  final round = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+  OutlineInputBorder border() => OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.line));
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: p.background,
+    appBarTheme: AppBarTheme(
+      backgroundColor: p.background, elevation: 0, scrolledUnderElevation: 0, centerTitle: false,
+      titleTextStyle: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: scheme.onSurface),
+    ),
+    cardTheme: CardThemeData(
+      elevation: 0, margin: const EdgeInsets.only(bottom: 12), color: p.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: p.line)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: round, textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), shape: round, side: BorderSide(color: p.line))),
+    inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: p.card, border: border(), enabledBorder: border()),
+    dividerTheme: DividerThemeData(color: p.line),
+  );
+}
 
 class ChurchApp extends StatefulWidget {
   final AppState state;

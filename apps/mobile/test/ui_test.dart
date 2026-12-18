@@ -37,6 +37,9 @@ void main() {
   });
 
   testWidgets('connexion réussie : accueil avec annonces et barre de navigation filtrée', (t) async {
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     await boot(t);
     await t.enterText(find.byType(TextFormField).at(0), 'marie@test.fr');
     await t.enterText(find.byType(TextFormField).at(1), 'bon-mot-de-passe');
@@ -117,7 +120,7 @@ void dailyTests() {
     final s = await boot(t, cfg: readingCfg());
     await s.signIn('a@b.c', 'bon-mot-de-passe');
     await t.pumpAndSettle();
-    await t.tap(find.text('Prière'));
+    await t.tap(find.text('Prière').last);
     await t.pumpAndSettle();
     expect(find.text('Prière du matin'), findsOneWidget);
     expect(find.text('Seigneur, merci.'), findsOneWidget);

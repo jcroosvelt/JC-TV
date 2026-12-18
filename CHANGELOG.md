@@ -2,6 +2,7 @@
 
 ## [Non publié]
 ### Ajouté
+- Refonte visuelle de l'app (ADR-014) : palette dérivée de la couleur de l'église, barre de navigation animée en vague, accueil recomposé (direct en cours, accès rapides, prochain rendez-vous, annonces), cartes et formulaires harmonisés.
 - Inscription libre des fidèles dans l'app (rôle membre, consentement aux conditions, désactivable) ; page web d'activation par invitation ; migration 0009 ; 6 tests serveur et 2 tests mobiles.
 - Lot 11 : notifications (appareils, préférences par catégorie, campagnes ciblées tous/événement/langue, programmation, journal d'envoi, révocation des jetons invalides, boîte de réception dans l'app, fournisseur FCM v1 optionnel), chat des directs avec signalement, blocage, masquage et sanctions, tâche planifiée `/api/jobs/run` (CRON_SECRET) pour la rétention et les campagnes programmées ; migration 0008 ; écrans mobiles Notifications et chat ; sections du tableau de bord ; 21 tests serveur et 3 tests mobiles.
 - Lot 10 : profil, changement de mot de passe, gestion des sessions, export de ses données, demande de suppression traitée par la gestion des membres (anonymisation si plus aucune église), intentions de prière et demandes pastorales confidentielles (permission requests.read, audit de chaque consultation, conservation limitée 365 / 180 jours), mur de prière anonyme sur consentement + validation ; migration 0007 ; tableau de bord et app mobile ; 25 tests.

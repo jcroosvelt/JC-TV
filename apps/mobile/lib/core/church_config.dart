@@ -27,8 +27,8 @@ class ChurchConfig {
   /// Valeurs sûres affichées avant le premier chargement réussi.
   static const fallback = ChurchConfig(
     name: 'Église',
-    primary: Color(0xFF0B3D91),
-    secondary: Color(0xFFD4A017),
+    primary: Color(0xFF4338CA),
+    secondary: Color(0xFFD9A441),
     themeMode: ThemeMode.system,
     languages: ['fr'],
     modules: {'home'},
