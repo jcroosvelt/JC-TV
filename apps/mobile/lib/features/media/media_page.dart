@@ -4,12 +4,14 @@ import 'package:video_player/video_player.dart';
 import 'live_chat.dart';
 import '../../ui/offline_notice.dart';
 import '../../core/app_state.dart';
+import '../../core/radio_player.dart';
 import '../../core/strings.dart';
 import '../activities/activities_page.dart' show formatWhen;
+import 'radio_widgets.dart';
 
 /// Surface de lecture (remplaçable dans les tests : le lecteur natif n'existe pas hors appareil).
 typedef MediaSurfaceBuilder = Widget Function(BuildContext context, Map<String, dynamic> item);
-MediaSurfaceBuilder mediaSurfaceBuilder = (context, item) => _NativeSurface(item: item);
+MediaSurfaceBuilder mediaSurfaceBuilder = (context, item) => item['kind'] == 'radio' ? RadioSurface(item: item) : _NativeSurface(item: item);
 
 class MediaPage extends StatefulWidget {
   const MediaPage({super.key});
@@ -127,7 +129,15 @@ class _MediaTile extends StatelessWidget {
             color: live ? Theme.of(context).colorScheme.error : null),
         title: Text(item['title'] as String),
         subtitle: sub.isEmpty ? null : Text(sub),
-        trailing: live ? Text(t('liveNow'), style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.bold)) : null,
+        trailing: item['kind'] == 'radio'
+            ? Consumer<RadioController>(
+                builder: (_, r, _) => IconButton(
+                  tooltip: r.isCurrent(item) && r.isPlaying ? t('radioPause') : t('radioListen'),
+                  icon: Icon(r.isCurrent(item) && r.isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded),
+                  onPressed: () => r.toggle(item),
+                ),
+              )
+            : live ? Text(t('liveNow'), style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.bold)) : null,
         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PlayerPage(item: item))),
       ),
     );

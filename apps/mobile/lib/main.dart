@@ -4,14 +4,23 @@ import 'core/api_client.dart';
 import 'core/app_state.dart';
 import 'core/build_config.dart';
 import 'core/church_config.dart';
+import 'core/radio_player.dart';
 import 'core/session_store.dart';
 import 'core/strings.dart';
 import 'features/auth/login_page.dart';
 import 'features/home/home_shell.dart';
 import 'ui/palette.dart';
 
-void main() {
-  final state = AppState(api: ApiClient(baseUrl: BuildConfig.apiBaseUrl), store: SecureSessionStore());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await JustAudioBackend.init(channelName: 'Radio');
+  } catch (_) {/* sans service audio, la radio ne jouera pas en arrière-plan mais l'application démarre */}
+  final state = AppState(
+    api: ApiClient(baseUrl: BuildConfig.apiBaseUrl),
+    store: SecureSessionStore(),
+    radio: RadioController(backend: JustAudioBackend()),
+  );
   runApp(ChurchApp(state: state));
 }
 
@@ -59,8 +68,11 @@ class _ChurchAppState extends State<ChurchApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: widget.state,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: widget.state),
+        ChangeNotifierProvider<RadioController>.value(value: widget.state.radio),
+      ],
       child: Consumer<AppState>(builder: (context, s, _) {
         return MaterialApp(
           title: s.config.name,

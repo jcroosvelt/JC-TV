@@ -6,6 +6,10 @@ class Strings {
 
   static const _t = <String, Map<String, String>>{
     'fr': {
+      'radioListen': 'Écouter la radio', 'radioPause': 'Mettre en pause', 'radioStop': 'Arrêter la radio',
+      'radioLoading': 'Connexion au flux…', 'radioPlaying': 'En lecture', 'radioPaused': 'En pause',
+      'radioError': 'Flux radio indisponible. Vérifiez votre réseau.',
+      'radioBackgroundNote': 'La radio continue en arrière-plan, écran verrouillé, avec les commandes dans la notification.',
       'offlineSince': 'Hors ligne — données du', 'offlineNever': 'Hors ligne — aucune donnée enregistrée sur ce téléphone.',
       'offlineStale': 'Ces informations ont plus de 3 jours et peuvent être périmées.',
       'offlineAction': 'Cette action demande une connexion : rien n\'a été envoyé.',

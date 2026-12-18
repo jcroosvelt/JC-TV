@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'api_client.dart';
 import 'church_config.dart';
+import 'radio_player.dart';
 import 'session_store.dart';
 import '../features/bible/bible.dart';
 
@@ -16,9 +17,12 @@ class AppState extends ChangeNotifier {
   String? selectedBibleId; // traduction choisie par l'utilisateur (pour la session)
   /// Horloge remplaçable dans les tests.
   final DateTime Function() clock;
-  AppState({required this.api, required this.store, BibleLoader? bibleLoader, DateTime Function()? clock})
+  /// Radio : lecture audio en arrière-plan partagée par tout l'écran.
+  final RadioController radio;
+  AppState({required this.api, required this.store, BibleLoader? bibleLoader, DateTime Function()? clock, RadioController? radio})
       : bibleLoader = bibleLoader ?? loadBundledBibles,
-        clock = clock ?? DateTime.now;
+        clock = clock ?? DateTime.now,
+        radio = radio ?? RadioController(backend: NoopRadioBackend());
 
   /// Date de la dernière synchronisation réussie de chaque rubrique (clé : daily, announcements, events, media).
   /// Sert d'indicateur de fraîcheur quand les données viennent du cache.
@@ -151,6 +155,7 @@ class AppState extends ChangeNotifier {
     groups = [];
     media = [];
     daily = null;
+    await radio.stop();
     syncedAt.clear();
     try {
       await store.clearCache(); // le contenu en cache dépend du compte : il ne reste pas sur l'appareil

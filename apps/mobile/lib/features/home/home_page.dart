@@ -6,6 +6,7 @@ import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../../ui/palette.dart';
 import '../daily/prayer_page.dart';
+import '../media/radio_widgets.dart';
 import '../daily/reading_section.dart';
 import '../notifications/notifications_page.dart';
 
@@ -29,7 +30,7 @@ class _HomePageState extends State<HomePage> {
       if (m.contains('reading') && s.daily == null) {
         s.loadDaily();
       }
-      if (m.contains('live') && s.media.isEmpty) {
+      if ((m.contains('live') || m.contains('radio')) && s.media.isEmpty) {
         s.loadMedia();
       }
       if ((m.contains('events') || m.contains('groups')) && s.events.isEmpty) {
@@ -191,6 +192,7 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 22),
           ],
+          if (m.contains('radio')) const RadioCard(),
           if (upcoming.isNotEmpty) ...[
             _SectionTitle(
               t('nextEvent'),

@@ -24,7 +24,9 @@
 | 12B | Architecture des paiements en ligne : interface fournisseur, notifications signées re-vérifiées, idempotence, expiration | Livré (sans fournisseur réel) : 18 tests avec un faux fournisseur. Écran « Payer en ligne » et limitation de débit (120/min) livrés. Non fait : tout fournisseur réel (voir docs/PAYMENTS.md) |
 | 12C | Lectures du jour synchronisées depuis l'AELF (zone romain) | Livré, activé par défaut ; accord de réutilisation de l'AELF à obtenir (docs/LECTIONNAIRE.md) |
 | 13 | Mode hors ligne : cache de contenus autorisés, indicateurs de fraîcheur, actions sensibles réservées au réseau | Livré : 7 tests Flutter. Non fait : cache de la Bible déjà embarquée (inutile), file d'actions différées (volontairement absente, ADR-017), cache des groupes, essai sur appareil réel (voir ADR-017) |
-| 14–15 | Voir MASTER_PROMPT §12 | À faire |
+| 9C | Radio en arrière-plan (service de premier plan, notification), bouton radio sur l'accueil | Livré (tests avec faux moteur ; essai sur appareil réel à faire) |
+| 14 | Durcissement et tests | En cours : audit d'isolation automatique, index, voir le détail à la fin du lot |
+| 15 | Préproduction et publication | À faire |
 
 ## Décisions confirmées
 - Une application par église, code commun réutilisable (ADR-001).

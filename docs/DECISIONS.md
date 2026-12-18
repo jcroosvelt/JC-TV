@@ -117,3 +117,9 @@
 **Conflits de synchronisation.** Sans écriture hors ligne, il n'y a pas de conflit possible : le serveur reste la seule source de vérité et la prochaine actualisation remplace la copie.
 **Limites connues.** Les vidéos et radios ne sont pas téléchargées (seules les listes le sont) ; les groupes ne sont pas mis en cache ; l'essai sur appareil réel en mode avion n'a pas été fait ; la Bible est déjà embarquée dans l'APK et fonctionne sans réseau.
 
+## ADR-018 — Radio en arrière-plan (2026-12-18)
+**Décision.** Les médias de type radio sont lus par `just_audio` + `just_audio_background` (service Android de premier plan de type « média », notification avec commandes, écran verrouillé), derrière une interface `RadioBackend` remplaçable dans les tests. Un seul flux à la fois, partagé : bouton radio de l'accueil (lance directement le premier flux publié), bouton dans l'onglet Direct et barre de lecture visible sur tous les onglets tant qu'une radio est en cours ou en pause. Les directs vidéo et les enseignements gardent le lecteur `video_player`. Arrêt de la radio à la déconnexion.
+**Sécurité.** Seules les adresses https sont envoyées au lecteur (comme côté serveur). Aucune clé de diffusion dans l'app.
+**Coût.** APK 32,9 Mo (31,6 avant les lots 12–13 ; +1,3 Mo pour `url_launcher`, `just_audio` et le service). La cible d'environ 30 Mo est dépassée de 2,9 Mo ; une réduction (images, polices, ABI séparées) est à traiter au Lot 14.
+**Non vérifié.** Lecture réelle sur téléphone (service de premier plan, notification, reprise après appel ou coupure réseau) : les tests utilisent un faux moteur. À essayer sur un Android réel avant publication. Android 14+ exige l'autorisation de service de premier plan « média », déclarée dans le manifeste ; Android 13+ demande aussi l'autorisation de notifications pour afficher les commandes (non demandée par l'app à ce jour : à ajouter avec les notifications push).
+

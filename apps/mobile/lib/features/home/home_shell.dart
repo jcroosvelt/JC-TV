@@ -6,6 +6,7 @@ import '../../core/strings.dart';
 import '../activities/activities_page.dart';
 import '../bible/bible_page.dart';
 import '../media/media_page.dart';
+import '../media/radio_widgets.dart';
 import '../member/member_pages.dart';
 import '../../ui/curved_nav_bar.dart';
 import 'home_page.dart';
@@ -73,14 +74,19 @@ class _HomeShellState extends State<HomeShell> {
                   ),
               ],
             ),
-      body: switch (current.key) {
-        'home' => HomePage(onGoTab: go),
-        'bible' => const BiblePage(),
-        'activities' => const ActivitiesPage(),
-        'live' => const MediaPage(),
-        'profile' => const ProfilePage(),
-        _ => Center(child: Text(t('comingSoon'))),
-      },
+      body: Column(children: [
+        Expanded(
+          child: switch (current.key) {
+            'home' => HomePage(onGoTab: go),
+            'bible' => const BiblePage(),
+            'activities' => const ActivitiesPage(),
+            'live' => const MediaPage(),
+            'profile' => const ProfilePage(),
+            _ => Center(child: Text(t('comingSoon'))),
+          },
+        ),
+        const RadioBar(),
+      ]),
       bottomNavigationBar: tabs.length < 2
           ? null
           : CurvedNavBar(

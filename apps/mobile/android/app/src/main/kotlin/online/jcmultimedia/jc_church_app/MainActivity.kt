@@ -1,5 +1,6 @@
 package online.jcmultimedia.jc_church_app
 
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 
-class MainActivity : FlutterActivity()
+// Nécessaire à la lecture audio en arrière-plan (just_audio_background).
+class MainActivity : AudioServiceActivity()
