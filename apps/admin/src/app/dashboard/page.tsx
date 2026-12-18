@@ -51,7 +51,7 @@ export default function Dashboard() {
   const [box, setBox] = useState<{ prayer: PrayerReq[]; pastoral: PastoralReq[] } | null>(null); const [dels, setDels] = useState<DelReq[]>([]); const [replies, setReplies] = useState<Record<string, string>>({});
   const [camps, setCamps] = useState<Camp[]>([]); const [reps, setReps] = useState<Rep[]>([]); const [sans, setSans] = useState<San[]>([]);
   const [regs, setRegs] = useState<{ id: string; list: { displayName: string; email: string }[] } | null>(null);
-  const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [tab, setTab] = useState("accueil");
+  const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [tab, setTab] = useState("accueil"); const [open, setOpen] = useState(false);
   const can = (p: string) => !!me?.permissions.includes(p);
 
   const load = useCallback(async () => {
@@ -68,6 +68,7 @@ export default function Dashboard() {
     } catch (x) { if ((x as { status?: number }).status === 401) location.href = "/login"; else setErr((x as Error).message); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setErr(""); setMsg("");
@@ -92,16 +93,17 @@ export default function Dashboard() {
 
   return (
     <div className="shell">
-      <aside className="side">
-        <div className="brand"><span className="logo">{cfg.name.trim().charAt(0)}</span><div><strong>{cfg.name}</strong><small>Espace d'administration</small></div></div>
+      <div className={"scrim" + (open ? " on" : "")} onClick={() => setOpen(false)} aria-hidden="true" />
+      <aside className={"side" + (open ? " open" : "")} aria-label="Menu principal">
+        <div className="brand"><button className="close" onClick={() => setOpen(false)} aria-label="Fermer le menu">✕</button><span className="logo">{cfg.name.trim().charAt(0)}</span><div><strong>{cfg.name}</strong><small>Espace d'administration</small></div></div>
         <nav aria-label="Sections">
-          {tabs.map((t) => <button key={t.key} className={"nav" + (tab === t.key ? " on" : "")} onClick={() => setTab(t.key)} aria-current={tab === t.key ? "page" : undefined}><Icon d={t.icon} />{t.label}{t.badge ? <span className="pill">{t.badge}</span> : null}</button>)}
+          {tabs.map((t) => <button key={t.key} className={"nav" + (tab === t.key ? " on" : "")} onClick={() => { setTab(t.key); setOpen(false); setMsg(""); setErr(""); }} aria-current={tab === t.key ? "page" : undefined}><Icon d={t.icon} />{t.label}{t.badge ? <span className="pill">{t.badge}</span> : null}</button>)}
         </nav>
         <div className="me"><span className="avatar">{me.user.displayName.trim().charAt(0).toUpperCase()}</span><div><strong>{me.user.displayName}</strong><small>{ROLE[me.role] ?? me.role}</small></div>
           <button className="btn btn-ghost btn-sm" onClick={async () => { await api("/api/auth/logout", { method: "POST", body: "{}" }); location.href = "/login"; }}>Quitter</button></div>
       </aside>
       <main className="content">
-        <header className="top"><h1>{tabs.find((t) => t.key === tab)?.label}</h1></header>
+        <header className="top"><button className="burger" onClick={() => setOpen(true)} aria-label="Ouvrir le menu" aria-expanded={open}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button><h1>{tabs.find((t) => t.key === tab)?.label}</h1></header>
         {err && <div role="alert" className="alert alert-err">{err}</div>}
         {msg && <div role="status" className="alert alert-ok">{msg}</div>}
         {tab === "accueil" && <Overview me={me} stats={stats} go={setTab} />}
