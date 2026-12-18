@@ -34,3 +34,11 @@ Principes (détail : MASTER_PROMPT §8) :
 
 ## Inscription libre (ADR-013)
 Rôle « membre » imposé par le serveur ; consentement aux conditions journalisé ; compte existant jamais écrasé ni révélé ; 30 inscriptions/heure/église ; fermeture possible par l'administrateur. Absence de vérification d'e-mail et de limitation par IP : voir limites de l'ADR-013.
+
+## Boutique, dons et paiements (Lot 12, ADR-015)
+- **Rien n'est « payé » sans validation humaine :** le fidèle déclare, `payments.verify` confirme. L'application n'affiche jamais un paiement comme réussi avant la confirmation serveur.
+- **Séparation des tâches :** on ne valide pas son propre paiement ; l'administrateur sans `payments.verify` ne peut ni confirmer ni rembourser.
+- **Intégrité :** prix et total calculés côté serveur, stock sous verrou, références de paiement uniques, journal `payment_events` en ajout seul, pas de DELETE sur dons et transactions (droits SQL de `app_user`).
+- **Données :** aucun numéro de carte, CVV ou secret ; instructions de paiement publiques par nature. Isolation par `church_id` (RLS forcée) testée entre deux églises. Suppression de compte : enregistrements financiers conservés mais anonymisés.
+- **Export CSV** réservé à `finance.read`/`payments.verify`, formules neutralisées, jamais mis en cache.
+- **Non vérifié :** aucun fournisseur de paiement réel ; conformité fiscale et obligations comptables locales à faire valider par la paroisse.

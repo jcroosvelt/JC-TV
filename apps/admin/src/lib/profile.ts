@@ -70,6 +70,8 @@ export async function exportMyData(a: SessionInfo) {
       eventRegistrations: await q(`SELECT e.title, e.starts_at AS "startsAt", r.created_at AS "registeredAt" FROM event_registrations r JOIN events e ON e.id = r.event_id WHERE r.user_id = $1 ORDER BY r.created_at`),
       prayerRequests: await q(`SELECT body, category, share_public AS "sharePublic", moderation, status, created_at AS "createdAt" FROM prayer_requests WHERE user_id = $1 ORDER BY created_at`),
       pastoralRequests: await q(`SELECT kind, subject, message, contact_preference AS "contactPreference", status, response, created_at AS "createdAt" FROM pastoral_requests WHERE user_id = $1 ORDER BY created_at`),
+      orders: await q(`SELECT status, total_cents AS "totalCents", currency, fulfillment, contact_name AS "contactName", contact_phone AS "contactPhone", delivery_address AS "deliveryAddress", note, created_at AS "createdAt" FROM orders WHERE user_id = $1 ORDER BY created_at`),
+      donations: await q(`SELECT amount_cents AS "amountCents", currency, fund, note, status, created_at AS "createdAt" FROM donations WHERE user_id = $1 ORDER BY created_at`),
       consents: await q(`SELECT purpose, granted, created_at AS "createdAt" FROM consent_records WHERE user_id = $1 ORDER BY created_at`),
     };
     await tx.query("INSERT INTO data_export_requests(church_id,user_id) VALUES ($1,$2)", [a.churchId, a.userId]);
@@ -124,6 +126,9 @@ export async function processDeletion(a: SessionInfo, id: string, decision: "pro
     for (const t of ["event_registrations", "prayer_requests", "pastoral_requests", "consent_records", "data_export_requests",
                      "notification_devices", "notification_preferences", "live_chat_messages", "chat_sanctions"])
       await tx.query(`DELETE FROM ${t} WHERE user_id = $1`, [uid]);
+    // Boutique et dons : conservés pour la comptabilité, mais détachés de la personne.
+    await tx.query("UPDATE orders SET user_id = NULL, contact_name = '', contact_phone = '', delivery_address = '', note = '' WHERE user_id = $1", [uid]);
+    await tx.query("UPDATE donations SET user_id = NULL, note = '' WHERE user_id = $1", [uid]);
     await tx.query("DELETE FROM chat_user_blocks WHERE blocker_id = $1 OR blocked_id = $1", [uid]);
     await tx.query("UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", [uid]);
     await tx.query("UPDATE invitations SET email = 'supprime@invalid.local' WHERE accepted_at IS NOT NULL AND lower(email) = (SELECT lower(email) FROM users WHERE id = $1)", [uid]);

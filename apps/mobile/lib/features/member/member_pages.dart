@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../notifications/notifications_page.dart';
+import '../shop/shop_pages.dart';
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
@@ -343,6 +344,12 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       const Divider(height: 32),
         ListTile(contentPadding: EdgeInsets.zero, title: Text(t('notifications')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsPage()))),
+      if (m.contains('shop'))
+        ListTile(contentPadding: EdgeInsets.zero, title: Text(t('shop')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ShopPage()))),
+      if (m.contains('donations'))
+        ListTile(contentPadding: EdgeInsets.zero, title: Text(t('donate')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DonatePage()))),
+      if (m.contains('shop') || m.contains('donations'))
+        ListTile(contentPadding: EdgeInsets.zero, title: Text(t('myOrders')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyOrdersPage()))),
       if (m.contains('requests') || m.contains('pastoral')) ...[
         ListTile(contentPadding: EdgeInsets.zero, title: Text(t('myRequests')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyRequestsPage()))),
       ],

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api, css } from "../ui";
+import { ShopPanel } from "./shop-panel";
 
 type Me = { user: { displayName: string }; role: string; permissions: string[] };
 type Cfg = { name: string; theme: { primary?: string; secondary?: string }; languages: string[]; enabledModules: string[]; registrationOpen?: boolean };
@@ -24,7 +25,7 @@ const PK: Record<string, string> = { appointment: "Rendez-vous", callback: "Rapp
 const PS: Record<string, string> = { new: "reçue", scheduled: "planifiée", done: "traitée", cancelled: "annulée" };
 const MODULES: [string, string][] = [["home", "Accueil"], ["live", "Direct"], ["radio", "Radio"], ["reading", "Lecture du jour"], ["prayer", "Prière"],
   ["events", "Calendrier"], ["groups", "Groupes"], ["teachings", "Homélies et catéchèse"], ["songs", "Chants"], ["news", "Actualités"], ["bible", "Bible"],
-  ["requests", "Intentions de prière"], ["pastoral", "Assistance pastorale"]];
+  ["requests", "Intentions de prière"], ["pastoral", "Assistance pastorale"], ["shop", "Boutique"], ["donations", "Dons"]];
 
 export default function Dashboard() {
   const [me, setMe] = useState<Me | null>(null); const [cfg, setCfg] = useState<Cfg | null>(null); const [anns, setAnns] = useState<Ann[]>([]); const [evs, setEvs] = useState<Ev[]>([]); const [grps, setGrps] = useState<Grp[]>([]); const [meds, setMeds] = useState<Med[]>([]);
@@ -221,6 +222,8 @@ export default function Dashboard() {
           </div>
         ))}
       </section>}
+
+      <ShopPanel perms={me.permissions} />
 
       {can("church.manage") && <SettingsForm cfg={cfg} onSave={(b) => run(() => api("/api/admin/settings", { method: "PUT", body: JSON.stringify(b) }), "Réglages enregistrés.")} />}
     </main>

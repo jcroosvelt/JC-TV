@@ -1,7 +1,7 @@
 # État du projet
 
 **Dernière mise à jour :** 2026-12-17
-**Phase :** Lot 11 — Notifications, chat et modération (livré, à valider)
+**Phase :** Lot 12 — Boutique, dons et paiements manuels (livré, à valider)
 
 ## Lots
 | Lot | Intitulé | État |
@@ -20,6 +20,7 @@
 | 9B | Émettre la caméra depuis le tableau de bord (Cloudflare Stream) | **Non commencé** : exige compte Cloudflare, jeton d'API, tarifs vérifiés et budget validé (ADR-007) |
 | 10 | Espace membre : profil, mot de passe, sessions, intentions de prière (privées par défaut, mur anonyme sur consentement et validation), assistance pastorale (rendez-vous, rappel, cérémonie), export et suppression de données, conservation limitée | Livré : 20 tests serveur + 5 tests Flutter. Non fait : envoi d'e-mails, purge planifiée automatique (Lot 11), formulaires de cérémonie configurables par église, anniversaires (non collectés volontairement) |
 | 11 | Notifications (préférences par catégorie, appareils, campagnes ciblées, boîte de réception in-app, fournisseur FCM prêt mais **non vérifié** sans compte Firebase), chat des directs (sondage, limite de débit, signalement, blocage, masquage, sanctions), tâches planifiées protégées par CRON_SECRET (retention, campagnes programmées), tableau de bord notifications + modération ; migration 0008 ; ADR-012 | Livré, à valider (push réel et enregistrement du jeton dans l'app non faits) |
+| 12 | Boutique (catalogue, stock, commandes), dons, moyens de paiement configurables, paiements MANUELS déclarés puis vérifiés, remboursement tracé, rapprochement, export CSV, panneau du tableau de bord et pages de l'app | Livré : 26 tests serveur + 2 tests Flutter. Non fait : paiement en ligne (fournisseurs non vérifiés), notifications de commande, reçus, images téléversées, frais de livraison. Modules `shop`/`donations` non activés pour Saint Jude (voir ADR-015) |
 | 12–15 | Voir MASTER_PROMPT §12 | À faire |
 
 ## Décisions confirmées

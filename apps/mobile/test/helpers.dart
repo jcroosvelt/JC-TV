@@ -17,7 +17,7 @@ const _reading = {'date': '2026-12-20', 'reference': 'Jean 3, 16-18', 'translati
   'body': 'Car Dieu a tant aimé le monde.', 'meditation': 'L\'amour d\'abord.', 'commentary': 'Une note.', 'commentaryAuthor': 'Père Jean', 'status': 'published'};
 const _prayer = {'date': '2026-12-20', 'title': 'Prière du matin', 'body': 'Seigneur, merci.', 'status': 'published'};
 
-MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map<String, dynamic>>? anns, List<String>? log, List<Map<String, dynamic>>? sent}) {
+MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map<String, dynamic>>? anns, List<String>? log, List<Map<String, dynamic>>? sent, Future<http.Response?> Function(http.Request)? extra}) {
   final events = <Map<String, dynamic>>[
     {'id': 'e1', 'title': 'Veillée de prière', 'description': '', 'location': 'Temple', 'startsAt': '2030-12-31T20:00:00.000Z', 'endsAt': null, 'capacity': 2, 'registrationOpen': true, 'status': 'published', 'registeredCount': 1, 'registered': false},
     {'id': 'e2', 'title': 'Pique-nique', 'description': '', 'location': '', 'startsAt': '2030-12-30T10:00:00.000Z', 'endsAt': null, 'capacity': 1, 'registrationOpen': true, 'status': 'published', 'registeredCount': 1, 'registered': false},
@@ -25,6 +25,8 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
   return MockClient((req) async {
     log?.add('${req.method} ${req.url.path}');
     if (down) throw http.ClientException('hors ligne');
+    final extraResponse = await extra?.call(req);
+    if (extraResponse != null) return extraResponse;
     http.Response j(Object b, [int s = 200]) => http.Response.bytes(utf8.encode(jsonEncode(b)), s, headers: {'content-type': 'application/json'});
     final authed = req.headers['authorization'] == 'Bearer tok123';
     switch ('${req.method} ${req.url.path}') {

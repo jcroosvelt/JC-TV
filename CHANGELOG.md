@@ -2,6 +2,8 @@
 
 ## [Non publié]
 ### Ajouté
+- Lot 12 : boutique (catalogue, stock, commandes, retrait/livraison), dons par fonds, moyens de paiement configurables, paiements manuels déclarés puis vérifiés (confirmation, rejet, remboursement tracé), rapprochement par devise/moyen/statut, export CSV, panneau du tableau de bord, pages de l'app (Boutique, Faire un don, Mes commandes) ; migration 0010 ; 26 tests serveur + 2 tests Flutter. Pas de paiement en ligne (ADR-015).
+- Onglet Bible à la place de Prière, direct ouvert sur le lecteur avec chat, vocabulaire catholique, logo Saint Jude (accueil, connexion, icône du lanceur).
 - Refonte visuelle de l'app (ADR-014) : palette dérivée de la couleur de l'église, barre de navigation animée en vague, accueil recomposé (direct en cours, accès rapides, prochain rendez-vous, annonces), cartes et formulaires harmonisés.
 - Inscription libre des fidèles dans l'app (rôle membre, consentement aux conditions, désactivable) ; page web d'activation par invitation ; migration 0009 ; 6 tests serveur et 2 tests mobiles.
 - Lot 11 : notifications (appareils, préférences par catégorie, campagnes ciblées tous/événement/langue, programmation, journal d'envoi, révocation des jetons invalides, boîte de réception dans l'app, fournisseur FCM v1 optionnel), chat des directs avec signalement, blocage, masquage et sanctions, tâche planifiée `/api/jobs/run` (CRON_SECRET) pour la rétention et les campagnes programmées ; migration 0008 ; écrans mobiles Notifications et chat ; sections du tableau de bord ; 21 tests serveur et 3 tests mobiles.
