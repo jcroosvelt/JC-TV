@@ -152,6 +152,7 @@ class _PastoralRequestPageState extends State<PastoralRequestPage> {
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: _kind,
+          isExpanded: true,
           items: [for (final k in const ['appointment', 'callback', 'ceremony', 'other']) DropdownMenuItem(value: k, child: Text(t('k_$k')))],
           onChanged: (v) => setState(() => _kind = v ?? 'appointment'),
           decoration: const InputDecoration(border: OutlineInputBorder()),

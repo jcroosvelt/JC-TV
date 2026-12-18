@@ -20,10 +20,10 @@ const KIND: Record<string, string> = { live: "direct", radio: "radio", teaching:
 const LIVE: Record<string, string> = { scheduled: "planifié", live: "en cours", ended: "terminé" };
 const NCAT: Record<string, string> = { announcements: "Annonces", live: "Directs", events: "Événements", daily: "Lecture du jour" };
 const NST: Record<string, string> = { draft: "brouillon", scheduled: "programmée", sending: "en cours", sent: "envoyée", cancelled: "annulée" };
-const PK: Record<string, string> = { appointment: "Rendez-vous", callback: "Rappel", ceremony: "Cérémonie", other: "Autre" };
+const PK: Record<string, string> = { appointment: "Rendez-vous", callback: "Rappel", ceremony: "Sacrement / célébration", other: "Autre" };
 const PS: Record<string, string> = { new: "reçue", scheduled: "planifiée", done: "traitée", cancelled: "annulée" };
 const MODULES: [string, string][] = [["home", "Accueil"], ["live", "Direct"], ["radio", "Radio"], ["reading", "Lecture du jour"], ["prayer", "Prière"],
-  ["events", "Calendrier"], ["groups", "Groupes"], ["teachings", "Enseignements"], ["songs", "Chants"], ["news", "Actualités"], ["bible", "Bible"],
+  ["events", "Calendrier"], ["groups", "Groupes"], ["teachings", "Homélies et catéchèse"], ["songs", "Chants"], ["news", "Actualités"], ["bible", "Bible"],
   ["requests", "Intentions de prière"], ["pastoral", "Assistance pastorale"]];
 
 export default function Dashboard() {
@@ -278,7 +278,7 @@ function DailyForm({ onSave }: { onSave: (kind: "reading" | "prayer", date: stri
         <input style={css.input} placeholder="Source / licence du texte (obligatoire)" value={r.source} onChange={set("source")} required aria-label="Source" />
         <textarea style={{ ...css.input, minHeight: 110 }} placeholder="Texte de la lecture" value={r.body} onChange={set("body")} required aria-label="Texte de la lecture" />
         <textarea style={{ ...css.input, minHeight: 70 }} placeholder="Méditation" value={r.meditation} onChange={set("meditation")} aria-label="Méditation" />
-        <textarea style={{ ...css.input, minHeight: 70 }} placeholder="Commentaire pastoral" value={r.commentary} onChange={set("commentary")} aria-label="Commentaire" />
+        <textarea style={{ ...css.input, minHeight: 70 }} placeholder="Commentaire / méditation" value={r.commentary} onChange={set("commentary")} aria-label="Commentaire" />
         <input style={css.input} placeholder="Auteur du commentaire" value={r.commentaryAuthor} onChange={set("commentaryAuthor")} aria-label="Auteur du commentaire" />
         <button style={css.btn} type="submit">Enregistrer la lecture</button>
       </form>

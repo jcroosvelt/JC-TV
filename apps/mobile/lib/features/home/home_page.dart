@@ -4,9 +4,8 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../../ui/palette.dart';
-import '../bible/bible_page.dart';
+import '../daily/prayer_page.dart';
 import '../daily/reading_section.dart';
-import '../media/media_page.dart';
 import '../notifications/notifications_page.dart';
 
 /// Accueil : salutation, direct en cours, accès rapides, prochain rendez-vous, lecture du jour et annonces.
@@ -82,7 +81,8 @@ class _HomePageState extends State<HomePage> {
         (
           t('prayer'),
           Icons.volunteer_activism_rounded,
-          () => widget.onGoTab('prayer'),
+          () => Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => const PrayerPage())),
         ),
       if (m.contains('events') || m.contains('groups'))
         (
@@ -94,8 +94,7 @@ class _HomePageState extends State<HomePage> {
         (
           t('bible'),
           Icons.menu_book_rounded,
-          () => Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => const BiblePage())),
+          () => widget.onGoTab('bible'),
         ),
     ];
 
@@ -108,6 +107,7 @@ class _HomePageState extends State<HomePage> {
             bottom: false,
             child: Row(
               children: [
+                const _ChurchLogo(),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,7 +166,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 20),
-          if (live.isNotEmpty) _LiveBanner(item: live.first),
+          if (live.isNotEmpty) _LiveBanner(item: live.first, onWatch: () => widget.onGoTab('live')),
           if (tiles.isNotEmpty) ...[
             Text(
               t('quickAccess'),
@@ -295,7 +295,8 @@ class _Tile extends StatelessWidget {
 
 class _LiveBanner extends StatelessWidget {
   final Map<String, dynamic> item;
-  const _LiveBanner({required this.item});
+  final VoidCallback onWatch;
+  const _LiveBanner({required this.item, required this.onWatch});
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
@@ -368,9 +369,7 @@ class _LiveBanner extends StatelessWidget {
               foregroundColor: p.primary,
               padding: const EdgeInsets.symmetric(horizontal: 18),
             ),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => PlayerPage(item: item)),
-            ),
+            onPressed: onWatch,
             child: Text(t('watchLive')),
           ),
         ],
@@ -511,4 +510,24 @@ class _AnnouncementCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Logo de l'église (assets/church/logo.jpg) ; rien n'est affiché s'il est absent.
+class _ChurchLogo extends StatelessWidget {
+  const _ChurchLogo();
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 12),
+    child: ClipOval(
+      child: Image.asset(
+        'assets/church/logo.jpg',
+        width: 48,
+        height: 48,
+        fit: BoxFit.cover,
+        alignment: const Alignment(0, -0.6),
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      ),
+    ),
+  );
 }

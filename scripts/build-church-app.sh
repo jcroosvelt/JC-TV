@@ -27,6 +27,11 @@ for b in $bible_ids; do
   cp "$root/bible/$b.json" "$assets/$b.json"; embedded="$embedded $b"
 done
 echo "Bibles embarquées :${embedded:- aucune}"
+# Logo de l'église (optionnel) : churches/<slug>/logo.jpg -> écran d'accueil + icône du lanceur
+if [ -f "$root/churches/$slug/logo.jpg" ]; then
+  cp "$root/churches/$slug/logo.jpg" "$root/apps/mobile/assets/church/logo.jpg"
+  python3 "$root/scripts/make-icons.py" "$root/churches/$slug/logo.jpg" "$root/apps/mobile/android/app/src/main/res" || echo "Icônes non régénérées (Pillow absent) : icône par défaut conservée" >&2
+fi
 [ -z "${PREPARE_ONLY:-}" ] || exit 0
 
 export CHURCH_APP_ID="$app_id" CHURCH_APP_NAME="$app_name"

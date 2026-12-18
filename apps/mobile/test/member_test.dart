@@ -21,7 +21,7 @@ void main() {
     await open(t, ['home', 'prayer', 'requests'], sent: sent);
     await t.tap(find.text('Prière').last);
     await t.pumpAndSettle();
-    await t.tap(find.text('Envoyer une intention de prière'));
+    await t.tap(find.text('Confier une intention de prière'));
     await t.pumpAndSettle();
     expect(find.text('Pour la paix'), findsOneWidget);                     // mur
     expect(find.textContaining('Privée par défaut'), findsOneWidget);
@@ -37,7 +37,7 @@ void main() {
     await open(t, ['home', 'prayer', 'requests'], sent: sent);
     await t.tap(find.text('Prière').last);
     await t.pumpAndSettle();
-    await t.tap(find.text('Envoyer une intention de prière'));
+    await t.tap(find.text('Confier une intention de prière'));
     await t.pumpAndSettle();
     await t.tap(find.text('Envoyer').last);
     await t.pumpAndSettle();

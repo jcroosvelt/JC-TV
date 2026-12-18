@@ -11,7 +11,7 @@ for (const [code, d] of perms) await c.query("INSERT INTO permissions VALUES ($1
 const church = (await c.query(`INSERT INTO churches(slug,name,short_name) VALUES ('demo','Église de démonstration','Démo')
   ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name RETURNING id`)).rows[0].id;
 await c.query("INSERT INTO church_settings(church_id,languages,enabled_modules) VALUES ($1,ARRAY['fr','ht'],ARRAY['home','live','prayer','events']) ON CONFLICT DO NOTHING", [church]);
-const roles = { church_admin: ["Administrateur", perms.map((p) => p[0])], pastor: ["Pasteur / prêtre", ["content.write", "members.manage"]],
+const roles = { church_admin: ["Administrateur", perms.map((p) => p[0])], pastor: ["Prêtre / curé", ["content.write", "members.manage"]],
   treasurer: ["Trésorier", ["finance.read"]], media: ["Responsable média", ["media.write", "content.write"]],
   moderator: ["Modérateur", ["moderation.write"]], member: ["Membre", []] };
 for (const [code, [label, ps]] of Object.entries(roles)) {

@@ -5,7 +5,6 @@ import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../activities/activities_page.dart';
 import '../bible/bible_page.dart';
-import '../daily/prayer_page.dart';
 import '../media/media_page.dart';
 import '../member/member_pages.dart';
 import '../../ui/curved_nav_bar.dart';
@@ -30,7 +29,7 @@ class _HomeShellState extends State<HomeShell> {
   static const _all = <_Tab>[
     _Tab('home', Icons.home_rounded),
     _Tab('live', Icons.live_tv_rounded),
-    _Tab('prayer', Icons.volunteer_activism_rounded),
+    _Tab('bible', Icons.menu_book_rounded),
     _Tab('activities', Icons.event_rounded),
     _Tab('profile', Icons.person_rounded),
   ];
@@ -57,21 +56,11 @@ class _HomeShellState extends State<HomeShell> {
 
     return Scaffold(
       // L'accueil porte sa propre en-tête ; les autres onglets ont un titre simple.
-      appBar: current.key == 'home'
+      appBar: (current.key == 'home' || current.key == 'bible')
           ? null
           : AppBar(
               title: Text(t(current.key)),
               actions: [
-                if (s.config.modules.contains('bible'))
-                  IconButton(
-                    tooltip: t('bible'),
-                    icon: const Icon(Icons.menu_book_outlined),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const BiblePage(),
-                      ),
-                    ),
-                  ),
                 if (s.config.languages.length > 1)
                   PopupMenuButton<String>(
                     tooltip: 'Langue',
@@ -86,7 +75,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
       body: switch (current.key) {
         'home' => HomePage(onGoTab: go),
-        'prayer' => const PrayerPage(),
+        'bible' => const BiblePage(),
         'activities' => const ActivitiesPage(),
         'live' => const MediaPage(),
         'profile' => const ProfilePage(),

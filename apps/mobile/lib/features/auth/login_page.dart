@@ -49,6 +49,12 @@ class _LoginPageState extends State<LoginPage> {
               child: Form(
                 key: _form,
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Center(
+                    child: ClipOval(
+                      child: Image.asset('assets/church/logo.jpg', width: 96, height: 96, fit: BoxFit.cover, alignment: const Alignment(0, -0.6), excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Text(s.config.name, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium),
                   const SizedBox(height: 32),
                   TextFormField(

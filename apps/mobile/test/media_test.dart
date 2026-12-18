@@ -18,7 +18,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Direct').last);
     await t.pumpAndSettle();
-    for (final x in ['En direct', 'À venir', 'Radio', 'Enseignements', 'Culte en direct', 'Veillée', 'La grâce', 'Radio de l\'église']) {
+    for (final x in ['À venir', 'Radio', 'Homélies et catéchèse', 'Culte en direct', 'Veillée', 'La grâce', 'Radio de l\'église']) {
       expect(find.text(x), findsWidgets, reason: x);
     }
   });

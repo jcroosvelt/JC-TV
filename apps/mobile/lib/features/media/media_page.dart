@@ -48,12 +48,60 @@ class _MediaPageState extends State<MediaPage> {
       child: ListView(padding: const EdgeInsets.all(16), children: [
         if (s.mediaOffline)
           Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(t('networkError'), style: TextStyle(color: Theme.of(context).colorScheme.error))),
+        if (m.contains('live')) _LiveHero(item: now.isEmpty ? null : now.first, next: soon.isEmpty ? null : soon.first),
         if (nothing) Text(t('noMedia')),
-        section(t('liveNow'), now),
+        section(t('liveNow'), now.length > 1 ? now.sublist(1) : const []),
         section(t('upcoming'), soon),
         if (m.contains('radio')) section(t('radio'), of('radio')),
         if (m.contains('teachings')) section(t('teachings'), [...of('teaching'), ...ended]),
         if (!m.contains('teachings')) section(t('ended'), ended),
+      ]),
+    );
+  }
+}
+
+/// En-tête de l'onglet Direct : le lecteur s'ouvre directement sur la célébration en cours.
+class _LiveHero extends StatelessWidget {
+  final Map<String, dynamic>? item;
+  final Map<String, dynamic>? next;
+  const _LiveHero({required this.item, required this.next});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings(context.read<AppState>().lang);
+    final it = item;
+    if (it == null) {
+      final n = next;
+      final when = n?['scheduledAt'] as String?;
+      return Card(
+        margin: const EdgeInsets.only(bottom: 16),
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.live_tv_rounded, size: 40),
+              const SizedBox(height: 8),
+              Text(t('noLiveNow'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+              if (n != null) ...[
+                const SizedBox(height: 4),
+                Text([n['title'] as String, if (when != null) formatWhen(when)].join(' — '), textAlign: TextAlign.center),
+              ],
+            ]),
+          ),
+        ),
+      );
+    }
+    final speaker = it['speaker'] as String? ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        KeyedSubtree(key: ValueKey(it['id']), child: mediaSurfaceBuilder(context, it)),
+        const SizedBox(height: 8),
+        Text(it['title'] as String, style: Theme.of(context).textTheme.titleLarge),
+        if (speaker.isNotEmpty) Text(speaker),
+        const Divider(height: 32),
+        LiveChat(mediaId: it['id'] as String),
       ]),
     );
   }
