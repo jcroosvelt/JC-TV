@@ -1,10 +1,23 @@
 import pg from "pg";
 
 let pool: pg.Pool | undefined;
+
+/**
+ * Nettoie une adresse de base collée depuis une console : espaces, retours à la ligne, guillemets, commande « psql '…' » autour,
+ * et le paramètre channel_binding (inutile : la connexion est déjà chiffrée en TLS, et il fait échouer certains environnements).
+ */
+export function cleanDatabaseUrl(raw: string): string {
+  let s = raw.trim().replace(/^psql\s+/i, "").trim().replace(/^["']+|["']+$/g, "").trim().replace(/\s+/g, "");
+  const m = /^(postgres(?:ql)?:\/\/[^?]*)(?:\?(.*))?$/.exec(s);
+  if (!m) return s;
+  const q = (m[2] ?? "").split("&").filter((x) => x && !/^channel_binding=/i.test(x));
+  return q.length ? `${m[1]}?${q.join("&")}` : m[1]!;
+}
+
 export function getPool(url = process.env.DATABASE_URL): pg.Pool {
   if (pool) return pool;
   if (!url) throw new Error("DATABASE_URL manquant");
-  return (pool = new pg.Pool({ connectionString: url, max: 5 }));
+  return (pool = new pg.Pool({ connectionString: cleanDatabaseUrl(url), max: 5 }));
 }
 export function setPool(p: pg.Pool) { pool = p; }
 
