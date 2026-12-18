@@ -33,7 +33,7 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
         final b = jsonDecode(req.body) as Map;
         return (b['password'] == 'bon-mot-de-passe' && b['client'] == 'mobile')
             ? j({'token': 'tok123'}) : j({'error': 'Identifiants invalides.'}, 401);
-      case 'GET /api/auth/me': return authed ? j({'user': {'displayName': 'Marie', 'email': 'marie@test.fr'}, 'role': 'member', 'permissions': []}) : j({'error': 'x'}, 401);
+      case 'GET /api/auth/me': return authed ? j({'user': {'id': 'u-marie', 'displayName': 'Marie', 'email': 'marie@test.fr'}, 'role': 'member', 'permissions': []}) : j({'error': 'x'}, 401);
       case 'GET /api/announcements':
         return authed ? j(anns ?? [{'id': '1', 'title': 'Culte dimanche', 'body': 'À 9h', 'urgent': true}]) : j({'error': 'x'}, 401);
       case 'GET /api/daily':
@@ -74,6 +74,24 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
         return j({'prayer': [{'id': 'p1', 'body': 'Mon intention', 'category': 'general', 'sharePublic': true, 'moderation': 'pending', 'status': 'new'}],
           'pastoral': [{'id': 'r1', 'kind': 'ceremony', 'subject': 'Baptême', 'message': '', 'contactPreference': 'app', 'contactValue': '', 'status': 'scheduled', 'response': 'Samedi 10 h'}]});
       case 'POST /api/pastoral-requests/r1/cancel': return j({'ok': true});
+      case 'GET /api/me/notifications':
+        return j([{'id': 'n1', 'category': 'events', 'title': 'Retraite samedi', 'body': 'Départ à 8 h.', 'sentAt': '2030-01-01T10:00:00.000Z'}]);
+      case 'GET /api/me/notification-preferences': return j({'announcements': true, 'live': true, 'events': false, 'daily': true});
+      case 'PUT /api/me/notification-preferences':
+        sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return j({'announcements': true, 'live': true, 'events': false, 'daily': true});
+      case 'GET /api/media/m1/chat':
+        return authed ? j({'open': true, 'canPost': true, 'muted': false, 'rules': 'Soyez respectueux.', 'messages': req.url.queryParameters.containsKey('after') ? [] : [
+          {'id': 'c1', 'authorName': 'Paul', 'userId': 'u-paul', 'body': 'Bonjour de Léogâne', 'createdAt': '2030-01-01T10:00:00.000Z', 'cursor': '2030-01-01T10:00:00.000000Z'}]}) : j({'error': 'x'}, 401);
+      case 'POST /api/media/m1/chat':
+        sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return j({'id': 'c2'}, 201);
+      case 'POST /api/chat/messages/c1/report':
+        sent?.add({'report': jsonDecode(req.body)});
+        return j({'ok': true}, 201);
+      case 'POST /api/chat/blocks/u-paul':
+        sent?.add({'block': 'u-paul'});
+        return j({'ok': true});
       case 'POST /api/auth/logout': return j({'ok': true});
     }
     return j({'error': 'inconnu'}, 404);

@@ -1,0 +1,24 @@
+import { timingSafeEqual } from "node:crypto";
+import { AuthError } from "./auth";
+import { purgeExpiredRequests } from "./requests";
+import { purgeChat } from "./chat";
+import { purgeDeliveries, runDueCampaigns } from "./notifications";
+
+/** Authentifie l'appel planifié : `Authorization: Bearer <CRON_SECRET>` (Vercel Cron l'envoie lui-même quand CRON_SECRET est défini). */
+export function assertCronAuth(req: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || secret.length < 16) throw new AuthError(503, "Tâches planifiées non configurées (CRON_SECRET).");
+  const got = Buffer.from(req.headers.get("authorization") ?? "");
+  const want = Buffer.from(`Bearer ${secret}`);
+  if (got.length !== want.length || !timingSafeEqual(got, want)) throw new AuthError(401, "Non autorisé.");
+}
+
+/** Tâches périodiques de l'église : envoi des campagnes programmées + rétention des données. Idempotent. */
+export async function runJobs(churchId: string) {
+  return {
+    campaigns: await runDueCampaigns(churchId),
+    requestsPurged: await purgeExpiredRequests(churchId),
+    chatMessagesPurged: await purgeChat(churchId),
+    deliveriesPurged: await purgeDeliveries(churchId),
+  };
+}

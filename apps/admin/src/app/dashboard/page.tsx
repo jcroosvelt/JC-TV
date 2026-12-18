@@ -10,11 +10,16 @@ type Med = { id: string; kind: string; title: string; mediaType: string; liveSta
 type PrayerReq = { id: string; body: string; category: string; sharePublic: boolean; moderation: string; status: string; displayName: string };
 type PastoralReq = { id: string; kind: string; subject: string; message: string; contactPreference: string; contactValue: string; status: string; response: string; displayName: string; email: string };
 type DelReq = { id: string; reason: string; displayName: string; email: string };
+type Camp = { id: string; category: string; title: string; body: string; audience: string; status: string; scheduledAt: string | null; recipients: number; delivered: number; failed: number; invalidTokens: number };
+type Rep = { id: string; reason: string; details: string; messageId: string; body: string; authorName: string; authorId: string; reportCount: number };
+type San = { id: string; displayName: string; kind: string; reason: string; expiresAt: string | null };
 type Ann = { id: string; title: string; body: string; status: string; urgent: boolean };
 const STATUS: Record<string, string> = { draft: "brouillon", published: "publiée", archived: "archivée" };
 const EV_STATUS: Record<string, string> = { draft: "brouillon", published: "publié", cancelled: "annulé" };
 const KIND: Record<string, string> = { live: "direct", radio: "radio", teaching: "enseignement" };
 const LIVE: Record<string, string> = { scheduled: "planifié", live: "en cours", ended: "terminé" };
+const NCAT: Record<string, string> = { announcements: "Annonces", live: "Directs", events: "Événements", daily: "Lecture du jour" };
+const NST: Record<string, string> = { draft: "brouillon", scheduled: "programmée", sending: "en cours", sent: "envoyée", cancelled: "annulée" };
 const PK: Record<string, string> = { appointment: "Rendez-vous", callback: "Rappel", ceremony: "Cérémonie", other: "Autre" };
 const PS: Record<string, string> = { new: "reçue", scheduled: "planifiée", done: "traitée", cancelled: "annulée" };
 const MODULES: [string, string][] = [["home", "Accueil"], ["live", "Direct"], ["radio", "Radio"], ["reading", "Lecture du jour"], ["prayer", "Prière"],
@@ -24,6 +29,7 @@ const MODULES: [string, string][] = [["home", "Accueil"], ["live", "Direct"], ["
 export default function Dashboard() {
   const [me, setMe] = useState<Me | null>(null); const [cfg, setCfg] = useState<Cfg | null>(null); const [anns, setAnns] = useState<Ann[]>([]); const [evs, setEvs] = useState<Ev[]>([]); const [grps, setGrps] = useState<Grp[]>([]); const [meds, setMeds] = useState<Med[]>([]);
   const [box, setBox] = useState<{ prayer: PrayerReq[]; pastoral: PastoralReq[] } | null>(null); const [dels, setDels] = useState<DelReq[]>([]); const [replies, setReplies] = useState<Record<string, string>>({});
+  const [camps, setCamps] = useState<Camp[]>([]); const [reps, setReps] = useState<Rep[]>([]); const [sans, setSans] = useState<San[]>([]);
   const [regs, setRegs] = useState<{ id: string; list: { displayName: string; email: string }[] } | null>(null);
   const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   const can = (p: string) => !!me?.permissions.includes(p);
@@ -37,7 +43,8 @@ export default function Dashboard() {
       if (m.permissions.includes("requests.read")) setBox(await api("/api/admin/requests"));
       if (m.permissions.includes("members.manage")) setDels(await api<DelReq[]>("/api/admin/deletion-requests"));
       if (m.permissions.includes("media.write")) setMeds(await api<Med[]>("/api/media?all=1"));
-      if (m.permissions.includes("content.write")) { setEvs(await api<Ev[]>("/api/events" + q)); setGrps(await api<Grp[]>("/api/groups" + q)); }
+      if (m.permissions.includes("moderation.write")) { setReps(await api<Rep[]>("/api/admin/moderation/reports")); setSans(await api<San[]>("/api/admin/moderation/sanctions")); }
+      if (m.permissions.includes("content.write")) { setCamps(await api<Camp[]>("/api/admin/notifications")); setEvs(await api<Ev[]>("/api/events" + q)); setGrps(await api<Grp[]>("/api/groups" + q)); }
     } catch (x) { if ((x as { status?: number }).status === 401) location.href = "/login"; else setErr((x as Error).message); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -122,6 +129,49 @@ export default function Dashboard() {
               {x.kind === "live" && x.liveStatus === "live" && <button style={css.btn2} onClick={() => run(() => api(`/api/media/${x.id}`, { method: "PATCH", body: JSON.stringify({ liveStatus: "ended" }) }), "Direct terminé.")}>Terminer le direct</button>}
               {x.status !== "archived" && <button style={css.btn2} onClick={() => run(() => api(`/api/media/${x.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) }), "Archivé.")}>Archiver</button>}
             </div>
+          </div>
+        ))}
+      </section>}
+
+      {can("content.write") && <CampaignForm events={evs} onCreate={(b) => run(() => api("/api/admin/notifications", { method: "POST", body: JSON.stringify(b) }), "Notification enregistrée.")} />}
+      {can("content.write") && <section style={css.card}>
+        <h2>Notifications</h2>
+        <p style={{ fontSize: 13, color: "#555" }}>Les notifications apparaissent toujours dans l'app. Le push sur les téléphones exige que l'église ait fourni ses identifiants Firebase (voir DEPLOYMENT.md).</p>
+        {camps.length === 0 && <p>Aucune notification.</p>}
+        {camps.map((c) => (
+          <div key={c.id} style={{ borderTop: "1px solid #eef1f7", padding: "10px 0" }}>
+            <strong>{c.title}</strong> <em>({NCAT[c.category] ?? c.category}, {NST[c.status] ?? c.status}{c.scheduledAt && c.status === "scheduled" ? ` le ${new Date(c.scheduledAt).toLocaleString("fr-FR")}` : ""})</em>
+            <div style={{ fontSize: 13 }}>{c.body}</div>
+            {c.status === "sent" && <div style={{ fontSize: 13, color: "#555" }}>Push : {c.recipients} appareil(s), {c.delivered} remis, {c.failed} échec(s), {c.invalidTokens} jeton(s) invalide(s)</div>}
+            <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
+              {(c.status === "draft" || c.status === "scheduled") && <button style={css.btn2} onClick={() => run(() => api(`/api/admin/notifications/${c.id}/send`, { method: "POST", body: "{}" }), "Notification envoyée.")}>Envoyer maintenant</button>}
+              {(c.status === "draft" || c.status === "scheduled") && <button style={css.btn2} onClick={() => run(() => api(`/api/admin/notifications/${c.id}/cancel`, { method: "POST", body: "{}" }), "Annulée.")}>Annuler</button>}
+            </div>
+          </div>
+        ))}
+      </section>}
+
+      {can("moderation.write") && <section style={css.card}>
+        <h2>Modération du chat</h2>
+        {reps.length === 0 && <p>Aucun signalement en attente.</p>}
+        {reps.map((r) => (
+          <div key={r.id} style={{ borderTop: "1px solid #eef1f7", padding: "10px 0" }}>
+            <strong>{r.authorName}</strong> : « {r.body} »
+            <div style={{ fontSize: 13, color: "#555" }}>Motif : {r.reason}{r.details ? ` — ${r.details}` : ""} ({r.reportCount} signalement(s))</div>
+            <div style={{ marginTop: 6, display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button style={css.btn2} onClick={() => run(() => api(`/api/admin/moderation/reports/${r.id}`, { method: "POST", body: JSON.stringify({ action: "hide" }) }), "Message masqué.")}>Masquer</button>
+              <button style={css.btn2} onClick={() => run(() => api(`/api/admin/moderation/reports/${r.id}`, { method: "POST", body: JSON.stringify({ action: "hide", sanction: { kind: "mute", hours: 24, reason: r.reason } }) }), "Masqué, auteur en lecture seule 24 h.")}>Masquer + lecture seule 24 h</button>
+              <button style={css.btn2} onClick={() => { if (confirm(`Bannir ${r.authorName} du chat ?`)) void run(() => api(`/api/admin/moderation/reports/${r.id}`, { method: "POST", body: JSON.stringify({ action: "hide", sanction: { kind: "ban", hours: null, reason: r.reason } }) }), "Masqué, auteur banni."); }}>Masquer + bannir</button>
+              <button style={css.btn2} onClick={() => run(() => api(`/api/admin/moderation/reports/${r.id}`, { method: "POST", body: JSON.stringify({ action: "dismiss" }) }), "Signalement rejeté.")}>Rejeter</button>
+            </div>
+          </div>
+        ))}
+        <h3>Sanctions en cours</h3>
+        {sans.length === 0 && <p>Aucune.</p>}
+        {sans.map((x) => (
+          <div key={x.id} style={{ borderTop: "1px solid #eef1f7", padding: "8px 0" }}>
+            {x.displayName} — {x.kind === "ban" ? "banni" : "lecture seule"}{x.expiresAt ? ` jusqu'au ${new Date(x.expiresAt).toLocaleString("fr-FR")}` : " (sans limite)"} — {x.reason}{" "}
+            <button style={css.btn2} onClick={() => run(() => api(`/api/admin/moderation/sanctions/${x.id}`, { method: "DELETE", body: "{}" }), "Sanction levée.")}>Lever</button>
           </div>
         ))}
       </section>}
@@ -301,6 +351,31 @@ function MediaForm({ onCreate }: { onCreate: (b: object) => void }) {
       <input style={css.input} placeholder="Droits d'usage (obligatoire : propriété, licence, autorisation)" value={f.rights} maxLength={500} onChange={(e) => setF({ ...f, rights: e.target.value })} required aria-label="Droits d'usage" />
       {f.kind === "live" && <label>Début prévu <input style={{ ...css.input, width: "auto" }} type="datetime-local" value={f.scheduledAt} onChange={(e) => setF({ ...f, scheduledAt: e.target.value })} /></label>}
       <p><button style={css.btn} type="submit">Enregistrer en brouillon</button></p>
+    </form>
+  );
+}
+
+function CampaignForm({ events, onCreate }: { events: Ev[]; onCreate: (b: object) => void }) {
+  const empty = { category: "announcements", title: "", body: "", audience: "all", eventId: "", language: "fr", when: "" };
+  const [f, setF] = useState(empty);
+  return (
+    <form style={css.card} onSubmit={(e) => {
+      e.preventDefault();
+      onCreate({ category: f.category, title: f.title, body: f.body, audience: f.audience,
+        ...(f.audience === "event" ? { eventId: f.eventId } : {}), ...(f.audience === "language" ? { language: f.language } : {}),
+        scheduledAt: f.when ? new Date(f.when).toISOString() : null });
+      setF(empty);
+    }}>
+      <h2>Nouvelle notification</h2>
+      <p style={{ fontSize: 13 }}>Texte public et court : n'écrivez jamais d'information confidentielle (prière, santé, situation personnelle).</p>
+      <label>Catégorie <select style={{ ...css.input, width: "auto" }} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{Object.entries(NCAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>{" "}
+      <label>Public <select style={{ ...css.input, width: "auto" }} value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })}><option value="all">Tous</option><option value="event">Inscrits à un événement</option><option value="language">Une langue</option></select></label>
+      {f.audience === "event" && <select style={css.input} value={f.eventId} onChange={(e) => setF({ ...f, eventId: e.target.value })} required aria-label="Événement"><option value="">— événement —</option>{events.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select>}
+      {f.audience === "language" && <select style={css.input} value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })} aria-label="Langue"><option value="fr">Français</option><option value="en">English</option><option value="ht">Kreyòl</option></select>}
+      <input style={css.input} placeholder="Titre (80 max)" value={f.title} maxLength={80} onChange={(e) => setF({ ...f, title: e.target.value })} required aria-label="Titre" />
+      <textarea style={{ ...css.input, minHeight: 60 }} placeholder="Message (240 max)" value={f.body} maxLength={240} onChange={(e) => setF({ ...f, body: e.target.value })} required aria-label="Message" />
+      <label>Programmer (facultatif) <input style={{ ...css.input, width: "auto" }} type="datetime-local" value={f.when} onChange={(e) => setF({ ...f, when: e.target.value })} /></label>
+      <p><button style={css.btn} type="submit">Enregistrer</button></p>
     </form>
   );
 }

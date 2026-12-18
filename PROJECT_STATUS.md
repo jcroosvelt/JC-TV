@@ -1,7 +1,7 @@
 # État du projet
 
 **Dernière mise à jour :** 2026-12-17
-**Phase :** Lot 10 — Espace membre et demandes (livré, à valider)
+**Phase :** Lot 11 — Notifications, chat et modération (livré, à valider)
 
 ## Lots
 | Lot | Intitulé | État |
@@ -19,7 +19,8 @@
 | 9A | Médias : directs (planifié/en cours/terminé), radio, enseignements/replays, droits obligatoires, lecteur audio/vidéo natif | Livré : 9 tests serveur + 3 tests Flutter ; APK 31,6 Mo (+1,7 Mo du lecteur). Lecture d'adresses https fournies par l'église |
 | 9B | Émettre la caméra depuis le tableau de bord (Cloudflare Stream) | **Non commencé** : exige compte Cloudflare, jeton d'API, tarifs vérifiés et budget validé (ADR-007) |
 | 10 | Espace membre : profil, mot de passe, sessions, intentions de prière (privées par défaut, mur anonyme sur consentement et validation), assistance pastorale (rendez-vous, rappel, cérémonie), export et suppression de données, conservation limitée | Livré : 20 tests serveur + 5 tests Flutter. Non fait : envoi d'e-mails, purge planifiée automatique (Lot 11), formulaires de cérémonie configurables par église, anniversaires (non collectés volontairement) |
-| 11–15 | Voir MASTER_PROMPT §12 | À faire |
+| 11 | Notifications (préférences par catégorie, appareils, campagnes ciblées, boîte de réception in-app, fournisseur FCM prêt mais **non vérifié** sans compte Firebase), chat des directs (sondage, limite de débit, signalement, blocage, masquage, sanctions), tâches planifiées protégées par CRON_SECRET (retention, campagnes programmées), tableau de bord notifications + modération ; migration 0008 ; ADR-012 | Livré, à valider (push réel et enregistrement du jeton dans l'app non faits) |
+| 12–15 | Voir MASTER_PROMPT §12 | À faire |
 
 ## Décisions confirmées
 - Une application par église, code commun réutilisable (ADR-001).

@@ -89,6 +89,7 @@ class ApiClient {
           'GET' => _http.get(uri, headers: _headers),
           'POST' => _http.post(uri, headers: _headers, body: b ?? '{}'),
           'PATCH' => _http.patch(uri, headers: _headers, body: b ?? '{}'),
+          'PUT' => _http.put(uri, headers: _headers, body: b ?? '{}'),
           'DELETE' => _http.delete(uri, headers: _headers),
           _ => throw ArgumentError(method),
         });

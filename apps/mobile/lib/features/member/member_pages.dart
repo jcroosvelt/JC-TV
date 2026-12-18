@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../notifications/notifications_page.dart';
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
@@ -340,6 +341,7 @@ class _ProfilePageState extends State<ProfilePage> {
         child: Text(t('changePassword')),
       ),
       const Divider(height: 32),
+        ListTile(contentPadding: EdgeInsets.zero, title: Text(t('notifications')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsPage()))),
       if (m.contains('requests') || m.contains('pastoral')) ...[
         ListTile(contentPadding: EdgeInsets.zero, title: Text(t('myRequests')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyRequestsPage()))),
       ],

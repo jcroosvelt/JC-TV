@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
+import 'live_chat.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../activities/activities_page.dart' show formatWhen;
@@ -102,6 +103,7 @@ class PlayerPage extends StatelessWidget {
         if (v('description').isNotEmpty) ...[const SizedBox(height: 8), Text(v('description'))],
         const SizedBox(height: 16),
         Text('${t('rightsLabel')} : ${v('rights')}', style: Theme.of(context).textTheme.bodySmall),
+        if (item['kind'] == 'live' && item['liveStatus'] == 'live') ...[const Divider(height: 32), LiveChat(mediaId: item['id'] as String)],
       ]),
     );
   }

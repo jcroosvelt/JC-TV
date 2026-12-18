@@ -121,8 +121,10 @@ export async function processDeletion(a: SessionInfo, id: string, decision: "pro
     }
     if (d.user_id === a.userId) throw new AuthError(409, "Un administrateur ne peut pas traiter sa propre suppression.");
     const uid = d.user_id as string;
-    for (const t of ["event_registrations", "prayer_requests", "pastoral_requests", "consent_records", "data_export_requests"])
+    for (const t of ["event_registrations", "prayer_requests", "pastoral_requests", "consent_records", "data_export_requests",
+                     "notification_devices", "notification_preferences", "live_chat_messages", "chat_sanctions"])
       await tx.query(`DELETE FROM ${t} WHERE user_id = $1`, [uid]);
+    await tx.query("DELETE FROM chat_user_blocks WHERE blocker_id = $1 OR blocked_id = $1", [uid]);
     await tx.query("UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", [uid]);
     await tx.query("UPDATE invitations SET email = 'supprime@invalid.local' WHERE accepted_at IS NOT NULL AND lower(email) = (SELECT lower(email) FROM users WHERE id = $1)", [uid]);
     await tx.query("DELETE FROM memberships WHERE user_id = $1", [uid]);
