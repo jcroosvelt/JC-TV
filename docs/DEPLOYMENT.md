@@ -10,7 +10,7 @@ Actions humaines requises plus tard : comptes Neon, Vercel, Firebase, Apple Deve
 ## Base de données de production (Neon)
 - Projet Neon `jc-tv` (région aws-us-east-1, Postgres 17, base `jctv`) créé le 2026-12-17. Migrations 0001 à 0004 appliquées et enregistrées dans `schema_migrations` (mêmes empreintes que l'exécuteur). Catalogue de permissions inséré. **Aucune église, aucun utilisateur, aucune donnée de démonstration.**
 - Création de la vraie église : `DATABASE_URL=… CHURCH_SLUG=… CHURCH_NAME="…" pnpm --filter @jc-tv/database create-church`, puis le premier administrateur : `CHURCH_SLUG=… ADMIN_EMAIL=… ADMIN_PASSWORD=… DATABASE_URL=… pnpm --filter @jc-tv/admin create-admin`.
-- Variables Vercel (Settings → Environment Variables), à saisir par le propriétaire du compte : `DATABASE_URL` (chaîne Neon, jamais dans le dépôt) et `CHURCH_SLUG`. Racine du projet Vercel : `apps/admin`.
+- Variables Vercel (Settings → Environment Variables), à saisir par le propriétaire du compte : `DATABASE_URL` (chaîne Neon pooled, base `jctv`, jamais dans le dépôt), `CHURCH_SLUG=saint-jude-meyotte` et `CRON_SECRET` (`openssl rand -hex 32`). Adresse actuelle : https://jc-tv.vercel.app. Racine du projet Vercel : `apps/admin`.
 - Les chaînes de connexion Neon ne sont pas exposées ici : à copier depuis la console Neon (Connect).
 
 ## Tâches planifiées et push (Lot 11)

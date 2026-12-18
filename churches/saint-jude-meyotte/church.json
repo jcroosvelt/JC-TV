@@ -2,5 +2,5 @@
   "slug": "saint-jude-meyotte",
   "appName": "Saint Jude TV",
   "applicationId": "online.jcmultimedia.saintjude",
-  "apiBaseUrl": "https://saint-jude-meyotte.example.invalid"
+  "apiBaseUrl": "https://jc-tv.vercel.app"
 }
