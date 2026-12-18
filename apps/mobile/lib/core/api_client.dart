@@ -53,6 +53,12 @@ class ApiClient {
     return (b as Map)['token'] as String;
   }
 
+  Future<String> register(String email, String displayName, String password) async {
+    final b = await _send(() => _http.post(_uri('/api/auth/register'),
+        headers: _headers, body: jsonEncode({'email': email, 'displayName': displayName, 'password': password, 'acceptTerms': true, 'client': 'mobile'})));
+    return (b as Map)['token'] as String;
+  }
+
   Future<Map<String, dynamic>> me() async =>
       (await _send(() => _http.get(_uri('/api/auth/me'), headers: _headers))) as Map<String, dynamic>;
 

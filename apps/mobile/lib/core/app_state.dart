@@ -88,6 +88,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Inscription libre d'un fidèle (le serveur ouvre directement une session).
+  Future<void> register(String email, String displayName, String password) async {
+    final t = await api.register(email.trim(), displayName.trim(), password);
+    api.token = t;
+    await store.saveToken(t);
+    me = await api.me();
+    auth = AuthStatus.signedIn;
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     try {
       await api.logout();

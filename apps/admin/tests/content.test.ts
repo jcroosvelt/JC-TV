@@ -66,7 +66,7 @@ describe("configuration de l'église", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.name).toBe("Église eg-a");
-    expect(Object.keys(body).sort()).toEqual(["contact", "enabledModules", "languages", "name", "shortName", "theme", "timezone"]);
+    expect(Object.keys(body).sort()).toEqual(["contact", "enabledModules", "languages", "name", "registrationOpen", "shortName", "theme", "timezone"]);
   });
   it("l'administrateur modifie thème, langues et modules", async () => {
     const cfg = await updateSettings(admin, { theme: { primary: "#0B3D91", secondary: "#D4A017", mode: "light" }, languages: ["fr", "ht"], enabledModules: ["home", "live", "prayer"] });

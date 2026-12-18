@@ -33,6 +33,11 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
         final b = jsonDecode(req.body) as Map;
         return (b['password'] == 'bon-mot-de-passe' && b['client'] == 'mobile')
             ? j({'token': 'tok123'}) : j({'error': 'Identifiants invalides.'}, 401);
+      case 'POST /api/auth/register':
+        final b = jsonDecode(req.body) as Map;
+        sent?.add(b.cast<String, dynamic>());
+        if (b['email'] == 'deja@test.fr') return j({'error': 'Impossible de créer ce compte avec ces informations.'}, 409);
+        return (b['acceptTerms'] == true && b['client'] == 'mobile') ? j({'token': 'tok123'}, 201) : j({'error': 'x'}, 400);
       case 'GET /api/auth/me': return authed ? j({'user': {'id': 'u-marie', 'displayName': 'Marie', 'email': 'marie@test.fr'}, 'role': 'member', 'permissions': []}) : j({'error': 'x'}, 401);
       case 'GET /api/announcements':
         return authed ? j(anns ?? [{'id': '1', 'title': 'Culte dimanche', 'body': 'À 9h', 'urgent': true}]) : j({'error': 'x'}, 401);

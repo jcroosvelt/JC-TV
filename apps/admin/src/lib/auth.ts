@@ -25,7 +25,7 @@ async function audit(tx: Tx, churchId: string, actor: string | null, action: str
     [churchId, actor, action, entity ?? null, entityId ?? null]);
 }
 
-async function createSession(tx: Tx, churchId: string, userId: string, client: string) {
+export async function createSession(tx: Tx, churchId: string, userId: string, client: string) {
   const token = newToken();
   const exp = new Date(Date.now() + SESSION_DAYS * 86400_000);
   await tx.query("INSERT INTO sessions(church_id,user_id,token_hash,client,expires_at) VALUES ($1,$2,$3,$4,$5)",

@@ -19,6 +19,7 @@ export const SettingsInput = z.object({
   }).optional(),
   languages: z.array(z.enum(LANGUAGES)).min(1).max(LANGUAGES.length).optional(),
   enabledModules: z.array(z.enum(MODULES)).min(1).optional(),
+  registrationOpen: z.boolean().optional(),
   contact: z.object({
     phone: z.string().max(40).optional(), email: z.string().email().max(254).optional(),
     address: z.string().max(300).optional(), website: url.optional(),
@@ -30,11 +31,11 @@ export const SettingsInput = z.object({
 export async function publicConfig(churchId: string) {
   return withChurch(churchId, async (tx) => {
     const r = (await tx.query(
-      `SELECT c.name, c.short_name, c.timezone, s.theme, s.languages, s.enabled_modules, s.contact
+      `SELECT c.name, c.short_name, c.timezone, s.theme, s.languages, s.enabled_modules, s.contact, s.registration_open
          FROM churches c LEFT JOIN church_settings s ON s.church_id = c.id`)).rows[0];
     if (!r) throw new AuthError(404, "Église introuvable.");
     return { name: r.name, shortName: r.short_name, timezone: r.timezone, theme: r.theme ?? {},
-      languages: r.languages ?? ["fr"], enabledModules: r.enabled_modules ?? ["home"], contact: r.contact ?? {} };
+      languages: r.languages ?? ["fr"], enabledModules: r.enabled_modules ?? ["home"], contact: r.contact ?? {}, registrationOpen: r.registration_open ?? true };
   });
 }
 
@@ -53,8 +54,8 @@ export async function updateSettings(actor: SessionInfo, raw: unknown) {
        ON CONFLICT (church_id) DO UPDATE SET
          theme = COALESCE($2::jsonb, church_settings.theme), languages = COALESCE($3, church_settings.languages),
          enabled_modules = COALESCE($4, church_settings.enabled_modules), contact = COALESCE($5::jsonb, church_settings.contact),
-         updated_at = now()`,
-      [actor.churchId, d.theme ? JSON.stringify(d.theme) : null, d.languages ?? null, d.enabledModules ?? null, d.contact ? JSON.stringify(d.contact) : null]);
+         registration_open = COALESCE($6, church_settings.registration_open), updated_at = now()`,
+      [actor.churchId, d.theme ? JSON.stringify(d.theme) : null, d.languages ?? null, d.enabledModules ?? null, d.contact ? JSON.stringify(d.contact) : null, d.registrationOpen ?? null]);
     await tx.query("INSERT INTO audit_logs(church_id, actor_user_id, action, entity) VALUES ($1,$2,'settings.update','church_settings')", [actor.churchId, actor.userId]);
   });
   return publicConfig(actor.churchId);

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, css } from "../ui";
 
 type Me = { user: { displayName: string }; role: string; permissions: string[] };
-type Cfg = { name: string; theme: { primary?: string; secondary?: string }; languages: string[]; enabledModules: string[] };
+type Cfg = { name: string; theme: { primary?: string; secondary?: string }; languages: string[]; enabledModules: string[]; registrationOpen?: boolean };
 type Ev = { id: string; title: string; location: string; startsAt: string; capacity: number | null; registrationOpen: boolean; status: string; registeredCount: number };
 type Grp = { id: string; name: string; kind: string; schedule: string; location: string; status: string };
 type Med = { id: string; kind: string; title: string; mediaType: string; liveStatus: string | null; status: string; rights: string };
@@ -243,10 +243,10 @@ function AnnouncementForm({ onCreate }: { onCreate: (b: object) => void }) {
 function SettingsForm({ cfg, onSave }: { cfg: Cfg; onSave: (b: object) => void }) {
   const [name, setName] = useState(cfg.name);
   const [primary, setPrimary] = useState(cfg.theme.primary ?? "#0b3d91"); const [secondary, setSecondary] = useState(cfg.theme.secondary ?? "#d4a017");
-  const [mods, setMods] = useState<string[]>(cfg.enabledModules);
+  const [mods, setMods] = useState<string[]>(cfg.enabledModules); const [regOpen, setRegOpen] = useState(cfg.registrationOpen !== false);
   const toggle = (m: string) => setMods((x) => (x.includes(m) ? x.filter((y) => y !== m) : [...x, m]));
   return (
-    <form style={css.card} onSubmit={(e) => { e.preventDefault(); onSave({ name, theme: { primary, secondary, mode: "system" }, enabledModules: mods }); }}>
+    <form style={css.card} onSubmit={(e) => { e.preventDefault(); onSave({ name, theme: { primary, secondary, mode: "system" }, enabledModules: mods, registrationOpen: regOpen }); }}>
       <h2>Réglages de l'application</h2>
       <label>Nom de l'église<input style={css.input} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} required /></label>
       <label>Couleur principale <input type="color" value={primary} onChange={(e) => setPrimary(e.target.value)} /></label>{" "}
@@ -254,6 +254,7 @@ function SettingsForm({ cfg, onSave }: { cfg: Cfg; onSave: (b: object) => void }
       <fieldset style={{ margin: "12px 0" }}><legend>Rubriques visibles dans l'application</legend>
         {MODULES.map(([k, l]) => <label key={k} style={{ display: "inline-block", marginRight: 14 }}><input type="checkbox" checked={mods.includes(k)} onChange={() => toggle(k)} /> {l}</label>)}
       </fieldset>
+      <label style={{ display: "block", margin: "12px 0" }}><input type="checkbox" checked={regOpen} onChange={(e) => setRegOpen(e.target.checked)} /> Les fidèles peuvent créer leur compte eux-mêmes dans l'application (rôle « membre » uniquement)</label>
       <button style={css.btn} type="submit" disabled={mods.length === 0}>Enregistrer</button>
     </form>
   );

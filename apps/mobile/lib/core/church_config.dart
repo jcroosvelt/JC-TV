@@ -10,6 +10,7 @@ class ChurchConfig {
   final List<String> languages;
   final Set<String> modules;
   final Map<String, dynamic> contact;
+  final bool registrationOpen;
 
   const ChurchConfig({
     required this.name,
@@ -20,6 +21,7 @@ class ChurchConfig {
     required this.languages,
     required this.modules,
     required this.contact,
+    this.registrationOpen = true,
   });
 
   /// Valeurs sûres affichées avant le premier chargement réussi.
@@ -56,6 +58,7 @@ class ChurchConfig {
       languages: ((j['languages'] as List?)?.cast<String>() ?? const ['fr']),
       modules: ((j['enabledModules'] as List?)?.cast<String>() ?? const ['home']).toSet(),
       contact: (j['contact'] as Map?)?.cast<String, dynamic>() ?? const {},
+      registrationOpen: j['registrationOpen'] != false,
     );
   }
 
@@ -70,5 +73,6 @@ class ChurchConfig {
         'languages': languages,
         'enabledModules': modules.toList(),
         'contact': contact,
+        'registrationOpen': registrationOpen,
       };
 }

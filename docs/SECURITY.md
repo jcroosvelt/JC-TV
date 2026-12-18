@@ -31,3 +31,6 @@ Principes (détail : MASTER_PROMPT §8) :
 - Chat : texte brut (jamais interprété comme HTML), limitation de débit par membre, sanctions vérifiées côté serveur à chaque lecture et écriture, messages masqués invisibles pour tous, blocage entre membres. Un modérateur ne peut pas se sanctionner lui-même. Toutes les actions de modération sont dans le journal d'audit.
 - Conservation : chat 30 jours (sauf signalement ouvert), journal d'envoi 90 jours. L'effacement de compte supprime appareils, préférences, messages, sanctions et blocages du membre.
 - Limite connue : pas encore de limitation par adresse IP ; un membre sanctionné peut contourner une sanction en créant un autre compte si l'église ouvre ses inscriptions (les comptes se créent sur invitation).
+
+## Inscription libre (ADR-013)
+Rôle « membre » imposé par le serveur ; consentement aux conditions journalisé ; compte existant jamais écrasé ni révélé ; 30 inscriptions/heure/église ; fermeture possible par l'administrateur. Absence de vérification d'e-mail et de limitation par IP : voir limites de l'ADR-013.
