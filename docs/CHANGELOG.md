@@ -7,3 +7,6 @@ Menu latéral (menu horizontal sur téléphone), page d'accueil avec chiffres cl
 
 ## Tableau de bord : menu latéral coulissant
 Le menu s'ouvre sur le côté (bouton ☰, fermeture par ✕, clic hors du menu ou touche Échap) sur téléphone comme sur ordinateur. Correction du menu horizontal du téléphone dont les boutons s'étiraient en grands cercles.
+
+## Tableau de bord : logo de Saint Jude
+Le logo de l'église (vitrail de saint Jude, même image que dans l'app) remplace la lettre dans le menu, sur les pages de connexion et d'invitation, et dans l'onglet du navigateur.

@@ -95,7 +95,7 @@ export default function Dashboard() {
     <div className="shell">
       <div className={"scrim" + (open ? " on" : "")} onClick={() => setOpen(false)} aria-hidden="true" />
       <aside className={"side" + (open ? " open" : "")} aria-label="Menu principal">
-        <div className="brand"><button className="close" onClick={() => setOpen(false)} aria-label="Fermer le menu">✕</button><span className="logo">{cfg.name.trim().charAt(0)}</span><div><strong>{cfg.name}</strong><small>Espace d'administration</small></div></div>
+        <div className="brand"><button className="close" onClick={() => setOpen(false)} aria-label="Fermer le menu">✕</button><img className="logo" src="/logo.jpg" alt="" width={44} height={44} /><div><strong>{cfg.name}</strong><small>Espace d'administration</small></div></div>
         <nav aria-label="Sections">
           {tabs.map((t) => <button key={t.key} className={"nav" + (tab === t.key ? " on" : "")} onClick={() => { setTab(t.key); setOpen(false); setMsg(""); setErr(""); }} aria-current={tab === t.key ? "page" : undefined}><Icon d={t.icon} />{t.label}{t.badge ? <span className="pill">{t.badge}</span> : null}</button>)}
         </nav>

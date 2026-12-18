@@ -11,6 +11,7 @@ export default function Login() {
   }
   return (
     <main className="auth">
+      <img className="logo logo-lg" src="/logo.jpg" alt="Saint Jude" width={84} height={84} />
       <h1>Connexion</h1>
       <form onSubmit={submit} className="card">
         <label>Adresse e-mail<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>

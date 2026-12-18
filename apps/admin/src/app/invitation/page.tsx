@@ -17,6 +17,7 @@ export default function Invitation() {
   if (!token) return <main className="auth"><h1>Invitation</h1><p>Lien d'invitation incomplet. Utilisez le lien complet qui vous a été remis.</p></main>;
   return (
     <main className="auth">
+      <img className="logo logo-lg" src="/logo.jpg" alt="Saint Jude" width={84} height={84} />
       <h1>Activer mon compte</h1>
       <form onSubmit={submit} className="card">
         <label>Votre nom<input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} required autoComplete="name" /></label>
