@@ -82,7 +82,7 @@ describe("lectures AELF", () => {
     const f: FetchLike = async (u) => { urls.push(u); return ok(SAMPLE)(u); };
     const r = await syncAelfReadings(A, f);
     expect(r).toMatchObject({ enabled: true, imported: 4, failed: 0 });
-    expect(urls[0]).toMatch(/^https:\/\/api\.aelf\.org\/v1\/messes\/\d{4}-\d{2}-\d{2}\/romain$/);
+    expect(urls[0]).toMatch(/^https:\/\/api\.aelf\.org\/v1\/messes\/\d{4}-\d{2}-\d{2}\/afrique$/);
     const rows = (await owner.query("SELECT * FROM daily_readings WHERE church_id=$1", [A])).rows;
     expect(rows).toHaveLength(4);
     expect(rows[0].status).toBe("published"); expect(rows[0].source).toContain("AELF"); expect(rows[0].translation).toBe("Lectionnaire AELF");
@@ -103,12 +103,12 @@ describe("lectures AELF", () => {
     await syncAelfReadings(A, ok(SAMPLE));
     expect((await owner.query("SELECT body FROM daily_readings WHERE church_id=$1 AND reading_date=$2", [A, today])).rows[0].body).toBe("Texte saisi à la main");
   });
-  it("une zone inconnue retombe sur romain (aucune injection dans l'adresse)", async () => {
+  it("une zone inconnue retombe sur afrique (aucune injection dans l'adresse)", async () => {
     process.env.AELF_SYNC = "1"; process.env.AELF_ZONE = "../x";
     await owner.query("DELETE FROM daily_readings WHERE church_id=$1", [A]);
     const urls: string[] = [];
     await syncAelfReadings(A, async (u) => { urls.push(u); return ok(SAMPLE)(u); });
-    expect(urls.every((u) => u.endsWith("/romain"))).toBe(true);
+    expect(urls.every((u) => u.endsWith("/afrique"))).toBe(true);
     delete process.env.AELF_ZONE;
   });
 });

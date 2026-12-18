@@ -7,7 +7,7 @@
 - Rien n'est copié dans le dépôt : les textes sont lus à la demande puis stockés dans la base de l'église.
 
 ## Activation (activée par défaut, décision du propriétaire du projet)
-Aucune variable requise : la synchronisation tourne dès que la tâche planifiée est active (`CRON_SECRET` défini). Pour la couper : `AELF_SYNC=0`. Réglage optionnel : `AELF_ZONE` (`romain` par défaut ; aussi `france`, `afrique`, `belgique`, `canada`, `luxembourg`, `suisse`). Calendrier régional : choisir la zone la plus proche du calendrier de l'église.
+Aucune variable requise : la synchronisation tourne dès que la tâche planifiée est active (`CRON_SECRET` défini). Pour la couper : `AELF_SYNC=0`. Réglage optionnel : `AELF_ZONE` (`afrique` par défaut, choisi pour Haïti ; aussi `romain`, `france`, `belgique`, `canada`, `luxembourg`, `suisse`). Calendrier régional : choisir la zone la plus proche du calendrier de l'église.
 
 ## Reste à faire (accord AELF)
 Les textes du lectionnaire sont © AELF. L'API est publique, mais **je n'ai trouvé aucune condition de réutilisation écrite** sur aelf.org (les mentions légales n'en donnent pas). Le propriétaire a choisi d'activer ; il reste à écrire à l'AELF (58 avenue de Breteuil, 75007 Paris ; formulaire de contact du site) pour obtenir son accord de réutilisation dans l'app de l'église. Si l'AELF refuse, mettre `AELF_SYNC=0` : la saisie manuelle fonctionne comme avant.

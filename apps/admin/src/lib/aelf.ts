@@ -50,7 +50,7 @@ export function parseMesse(json: unknown): { reference: string; body: string } |
 }
 
 export function aelfEnabled() { return process.env.AELF_SYNC !== "0"; }
-function zone() { const z = process.env.AELF_ZONE ?? "romain"; return (ZONES as readonly string[]).includes(z) ? z : "romain"; }
+function zone() { const z = process.env.AELF_ZONE ?? "afrique"; return (ZONES as readonly string[]).includes(z) ? z : "afrique"; }
 
 /** Importe aujourd'hui et les jours suivants. N'écrase jamais une lecture existante. Échec réseau = on réessaie au prochain passage. */
 export async function syncAelfReadings(churchId: string, fetcher: FetchLike = fetch as unknown as FetchLike) {
