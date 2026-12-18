@@ -3,10 +3,17 @@
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "check": "node scripts/check-repo.mjs",
     "test:scripts": "node --test scripts/tests/*.test.mjs",
     "bible:validate": "node scripts/validate-bible.mjs"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": ">=8.5.23"
+    }
   }
 }

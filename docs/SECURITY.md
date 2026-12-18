@@ -47,3 +47,12 @@ Rôle « membre » imposé par le serveur ; consentement aux conditions journali
 - Aucun fournisseur actif. Quand il y en aura un : signature vérifiée sur le corps brut, **re-vérification directe chez le fournisseur**, comparaison montant/devise, idempotence par identifiant d'événement, journal en ajout seul sans contenu brut, erreurs du fournisseur jamais exposées.
 - L'adresse de notification n'a ni session ni contrôle d'origine (appel serveur à serveur) : elle ne modifie que des transactions dont la référence fournisseur est connue et dont l'état est confirmé par le fournisseur lui-même.
 - Identifiants du fournisseur : variables d'environnement du serveur uniquement. Non vérifié : tout comportement réel d'un fournisseur.
+
+## Lot 14 — durcissement (2026-12-18)
+- **Isolation** : un test (`tests/tenancy-audit.test.ts`) vérifie sur TOUT le schéma, y compris les futures tables : RLS activée et forcée, au moins une politique par table, `church_id` non nul, politiques filtrées sur `church_id`, rôle applicatif sans contournement ni propriété de table, index commençant par `church_id`, et aucune lecture croisée d'une église à l'autre. Il a trouvé 7 tables sans index adapté (migration 0012).
+- **En-têtes** : CSP fermée (pas de cadre, d'objet ni de connexion externe), HSTS, anti-cadre, anti-sniffing, politique de permissions. Limite : `script-src` garde `'unsafe-inline'` (Next.js) ; une CSP à nonce est possible mais rend toutes les pages dynamiques. Le tableau de bord a été chargé sous cette CSP sans violation.
+- **Dépendances** : `pnpm audit --prod` : 5 alertes (postcss via Next, zod) corrigées (postcss forcé ≥ 8.5.23, zod 3 → 4.6) ; aujourd'hui « aucune vulnérabilité connue ». À relancer avant chaque publication.
+- **Accessibilité (app)** : tests de cibles tactiles, libellés, contraste (connexion) et texte à 200 % ; ils ont révélé deux débordements (bandeau du direct, barre de navigation), corrigés.
+- **Sauvegarde** : voir docs/BACKUP.md.
+- **Non fait** : limitation de débit par adresse IP sur la connexion et l'inscription (seules des limites par compte et globales existent), test de charge, audit de sécurité externe, revue d'accessibilité avec un lecteur d'écran réel (TalkBack), essai de restauration sur Neon.
+

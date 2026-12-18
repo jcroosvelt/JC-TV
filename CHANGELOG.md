@@ -3,7 +3,7 @@
 ## [Non publié]
 ### Ajouté
 - Radio en arrière-plan (ADR-018) : lecture continue écran verrouillé avec commandes dans la notification, bouton radio sur l'accueil, barre de lecture sur tous les onglets ; 7 tests Flutter. APK 32,9 Mo.
-- Lot 14 (en cours) : audit automatique de l'isolation entre églises sur tout le schéma (9 tests) ; migration 0012 (index church_id manquants sur 7 tables).
+- Lot 14 : audit automatique de l'isolation sur tout le schéma (9 tests), migration 0012 (7 index), CSP/HSTS, zod 4 et postcss corrigés (audit propre), scripts de sauvegarde et de test de restauration (docs/BACKUP.md), tests d'accessibilité Flutter (2 débordements corrigés).
 - Lot 13 — mode hors ligne (ADR-017) : cache chiffré et daté des lectures, annonces, événements et médias, bandeau de fraîcheur (alerte après 72 h), directs jamais présentés comme en cours hors ligne, inscription désactivée, cache vidé à la déconnexion, aucune action différée ; 7 tests Flutter.
 - Synchronisation automatique des lectures du jour depuis le lectionnaire de l'AELF (activée par défaut à la demande du propriétaire, coupée par `AELF_SYNC=0`, jamais d'écrasement d'une saisie, source affichée) ; docs/LECTIONNAIRE.md ; 6 tests. L'accord de réutilisation de l'AELF reste à obtenir.
 - Écran « Payer en ligne » dans l'app (ouverture du lien du fournisseur, statut relu côté serveur, jamais « payé » sans confirmation) et limitation à 120 notifications de paiement par minute et par fournisseur ; +3 tests serveur, +1 test mobile.

@@ -116,7 +116,10 @@ class CurvedNavBar extends StatelessWidget {
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    Text(
+                                    // Le texte agrandi ne doit pas faire déborder la barre (hauteur fixe) : plafonné à 120 %.
+                                    MediaQuery.withClampedTextScaling(
+                                      maxScaleFactor: 1.2,
+                                      child: Text(
                                       items[i].label,
                                       maxLines: 1,
                                       overflow: TextOverflow.clip,
@@ -127,6 +130,7 @@ class CurvedNavBar extends StatelessWidget {
                                             : FontWeight.w500,
                                         color: i == index ? p.primary : p.muted,
                                       ),
+                                    ),
                                     ),
                                   ],
                                 ),

@@ -25,7 +25,7 @@
 | 12C | Lectures du jour synchronisées depuis l'AELF (zone romain) | Livré, activé par défaut ; accord de réutilisation de l'AELF à obtenir (docs/LECTIONNAIRE.md) |
 | 13 | Mode hors ligne : cache de contenus autorisés, indicateurs de fraîcheur, actions sensibles réservées au réseau | Livré : 7 tests Flutter. Non fait : cache de la Bible déjà embarquée (inutile), file d'actions différées (volontairement absente, ADR-017), cache des groupes, essai sur appareil réel (voir ADR-017) |
 | 9C | Radio en arrière-plan (service de premier plan, notification), bouton radio sur l'accueil | Livré (tests avec faux moteur ; essai sur appareil réel à faire) |
-| 14 | Durcissement et tests | En cours : audit d'isolation automatique, index, voir le détail à la fin du lot |
+| 14 | Durcissement et tests | Livré en partie : audit d'isolation automatique, index (0012 appliquée sur Neon), CSP/HSTS, dépendances sans alerte, tests d'accessibilité, sauvegarde/restauration testée en local. Non fait : limitation par IP, test de charge, TalkBack réel, restauration sur Neon (voir docs/SECURITY.md) |
 | 15 | Préproduction et publication | À faire |
 
 ## Décisions confirmées

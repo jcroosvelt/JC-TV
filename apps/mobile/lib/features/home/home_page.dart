@@ -332,14 +332,18 @@ class _LiveBanner extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
+                    Flexible(
+                      child: Text(
                       t('liveBanner').toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.8,
                       ),
+                    ),
                     ),
                   ],
                 ),
