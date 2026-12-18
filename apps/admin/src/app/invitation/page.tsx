@@ -13,17 +13,17 @@ export default function Invitation() {
     try { await api("/api/invitations/accept", { method: "POST", body: JSON.stringify({ token, displayName: name, password: pw }) }); setDone(true); }
     catch (x) { setErr((x as Error).message); }
   }
-  if (done) return <main style={{ ...css.page, maxWidth: 420 }}><h1>Compte activé</h1><p>Vous pouvez maintenant vous <a href="/login">connecter</a>.</p></main>;
-  if (!token) return <main style={{ ...css.page, maxWidth: 420 }}><h1>Invitation</h1><p>Lien d'invitation incomplet. Utilisez le lien complet qui vous a été remis.</p></main>;
+  if (done) return <main className="auth"><h1>Compte activé</h1><p>Vous pouvez maintenant vous <a href="/login">connecter</a>.</p></main>;
+  if (!token) return <main className="auth"><h1>Invitation</h1><p>Lien d'invitation incomplet. Utilisez le lien complet qui vous a été remis.</p></main>;
   return (
-    <main style={{ ...css.page, maxWidth: 420 }}>
+    <main className="auth">
       <h1>Activer mon compte</h1>
-      <form onSubmit={submit} style={css.card}>
-        <label>Votre nom<input style={css.input} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} required autoComplete="name" /></label>
-        <label>Mot de passe (8 caractères minimum)<input style={css.input} type="password" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="new-password" /></label>
-        <label>Confirmer le mot de passe<input style={css.input} type="password" minLength={8} value={pw2} onChange={(e) => setPw2(e.target.value)} required autoComplete="new-password" /></label>
-        {err && <div role="alert" style={css.err}>{err}</div>}
-        <button style={css.btn} type="submit">Activer</button>
+      <form onSubmit={submit} className="card">
+        <label>Votre nom<input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} required autoComplete="name" /></label>
+        <label>Mot de passe (8 caractères minimum)<input type="password" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="new-password" /></label>
+        <label>Confirmer le mot de passe<input type="password" minLength={8} value={pw2} onChange={(e) => setPw2(e.target.value)} required autoComplete="new-password" /></label>
+        {err && <div role="alert" className="alert alert-err">{err}</div>}
+        <button className="btn" type="submit">Activer</button>
       </form>
     </main>
   );

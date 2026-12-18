@@ -10,13 +10,13 @@ export default function Login() {
     catch (x) { setErr((x as Error).message); }
   }
   return (
-    <main style={{ ...css.page, maxWidth: 420 }}>
+    <main className="auth">
       <h1>Connexion</h1>
-      <form onSubmit={submit} style={css.card}>
-        <label>Adresse e-mail<input style={css.input} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-        <label>Mot de passe<input style={css.input} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
-        {err && <div role="alert" style={css.err}>{err}</div>}
-        <button style={css.btn} type="submit">Se connecter</button>
+      <form onSubmit={submit} className="card">
+        <label>Adresse e-mail<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+        <label>Mot de passe<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+        {err && <div role="alert" className="alert alert-err">{err}</div>}
+        <button className="btn" type="submit">Se connecter</button>
       </form>
     </main>
   );
