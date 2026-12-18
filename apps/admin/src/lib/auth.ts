@@ -8,7 +8,7 @@ export const LOCK_MINUTES = 15;
 export const INVITATION_DAYS = 7;
 
 export class AuthError extends Error {
-  constructor(public status: 400 | 401 | 403 | 404 | 409 | 429 | 503, message: string) { super(message); }
+  constructor(public status: 400 | 401 | 403 | 404 | 409 | 429 | 502 | 503, message: string) { super(message); }
 }
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");

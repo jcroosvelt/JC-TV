@@ -42,3 +42,8 @@ Rôle « membre » imposé par le serveur ; consentement aux conditions journali
 - **Données :** aucun numéro de carte, CVV ou secret ; instructions de paiement publiques par nature. Isolation par `church_id` (RLS forcée) testée entre deux églises. Suppression de compte : enregistrements financiers conservés mais anonymisés.
 - **Export CSV** réservé à `finance.read`/`payments.verify`, formules neutralisées, jamais mis en cache.
 - **Non vérifié :** aucun fournisseur de paiement réel ; conformité fiscale et obligations comptables locales à faire valider par la paroisse.
+
+## Paiements en ligne (architecture, ADR-016)
+- Aucun fournisseur actif. Quand il y en aura un : signature vérifiée sur le corps brut, **re-vérification directe chez le fournisseur**, comparaison montant/devise, idempotence par identifiant d'événement, journal en ajout seul sans contenu brut, erreurs du fournisseur jamais exposées.
+- L'adresse de notification n'a ni session ni contrôle d'origine (appel serveur à serveur) : elle ne modifie que des transactions dont la référence fournisseur est connue et dont l'état est confirmé par le fournisseur lui-même.
+- Identifiants du fournisseur : variables d'environnement du serveur uniquement. Non vérifié : tout comportement réel d'un fournisseur.

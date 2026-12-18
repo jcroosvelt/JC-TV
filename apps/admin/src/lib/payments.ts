@@ -27,7 +27,7 @@ export const DonationInput = z.object({
 export async function declareDonation(a: SessionInfo, raw: unknown) {
   const d = parse(DonationInput, raw);
   return withChurch(a.churchId, async (tx) => {
-    const m = (await tx.query("SELECT code FROM payment_methods WHERE id = $1 AND enabled", [d.methodId])).rows[0];
+    const m = (await tx.query("SELECT code FROM payment_methods WHERE id = $1 AND enabled AND kind = 'manual'", [d.methodId])).rows[0];
     if (!m) throw bad("Moyen de paiement indisponible.");
     if (m.code !== "cash" && !d.payerReference) throw bad("Indiquez la référence de votre paiement.");
     const don = (await tx.query("INSERT INTO donations(church_id,user_id,amount_cents,currency,fund,note) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id", [a.churchId, a.userId, d.amountCents, d.currency, d.fund, d.note])).rows[0];

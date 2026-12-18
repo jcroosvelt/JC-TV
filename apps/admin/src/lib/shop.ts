@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { withChurch, type Tx } from "./db";
 import { AuthError, requirePermission, type SessionInfo } from "./auth";
+import { getPaymentProvider } from "./payment-providers";
 
 const bad = (m = "Requête invalide.") => new AuthError(400, m);
 const uuid = z.string().uuid();
@@ -21,9 +22,10 @@ const MethodFields = {
   code: z.enum(["moncash", "natcash", "paypal", "bank_transfer", "zelle", "cash", "other"]),
   label: z.string().trim().min(1).max(80), instructions: z.string().max(2000), enabled: z.boolean(), sortOrder: z.number().int().min(0).max(1000),
 };
-export const MethodInput = z.object({ ...MethodFields, instructions: MethodFields.instructions.default(""), enabled: MethodFields.enabled.default(true), sortOrder: MethodFields.sortOrder.default(0) }).strict();
+export const MethodInput = z.object({ ...MethodFields, instructions: MethodFields.instructions.default(""), enabled: MethodFields.enabled.default(true), sortOrder: MethodFields.sortOrder.default(0),
+  provider: z.string().regex(/^[a-z][a-z0-9_]{1,29}$/).optional() }).strict();   // provider présent = paiement en ligne
 const MethodPatch = z.object(MethodFields).partial().strict();
-const methodCols = `id, code, label, instructions, enabled, sort_order AS "sortOrder"`;
+const methodCols = `id, code, label, instructions, enabled, sort_order AS "sortOrder", kind`;
 
 export async function listPaymentMethods(a: SessionInfo, all = false) {
   const staff = all && a.permissions.includes("payments.verify");
@@ -33,9 +35,10 @@ export async function listPaymentMethods(a: SessionInfo, all = false) {
 export async function createPaymentMethod(a: SessionInfo, raw: unknown) {
   requirePermission(a, "payments.verify");
   const d = parse(MethodInput, raw);
+  if (d.provider && !getPaymentProvider(d.provider)) throw bad("Ce fournisseur de paiement n'est pas activé sur le serveur.");
   return withChurch(a.churchId, async (tx) => {
-    const row = (await tx.query(`INSERT INTO payment_methods(church_id,code,label,instructions,enabled,sort_order) VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${methodCols}`,
-      [a.churchId, d.code, d.label, d.instructions, d.enabled, d.sortOrder])).rows[0];
+    const row = (await tx.query(`INSERT INTO payment_methods(church_id,code,label,instructions,enabled,sort_order,kind,provider) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${methodCols}`,
+      [a.churchId, d.code, d.label, d.instructions, d.enabled, d.sortOrder, d.provider ? "online" : "manual", d.provider ?? null])).rows[0];
     await audit(tx, a, "payment_method.create", "payment_method", row.id);
     return row;
   });
@@ -173,7 +176,7 @@ export async function declareOrderPayment(a: SessionInfo, orderId: string, raw: 
     const o = (await tx.query("SELECT id, status, total_cents, currency FROM orders WHERE id = $1 AND user_id = $2 FOR UPDATE", [orderId, a.userId])).rows[0];
     if (!o) throw new AuthError(404, "Commande introuvable.");
     if (o.status !== "pending_payment") throw new AuthError(409, "Cette commande n'attend pas de paiement.");
-    const m = (await tx.query("SELECT code FROM payment_methods WHERE id = $1 AND enabled", [d.methodId])).rows[0];
+    const m = (await tx.query("SELECT code FROM payment_methods WHERE id = $1 AND enabled AND kind = 'manual'", [d.methodId])).rows[0];
     if (!m) throw bad("Moyen de paiement indisponible.");
     if (m.code !== "cash" && !d.payerReference) throw bad("Indiquez la référence de votre paiement.");
     let t;

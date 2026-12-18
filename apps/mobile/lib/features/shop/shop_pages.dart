@@ -182,7 +182,7 @@ class _OrderPageState extends State<OrderPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final api = context.read<AppState>().api;
       List<Map<String, dynamic>> m = [];
-      final e = await guarded(context, () async => m = (((await api.call('GET', '/api/shop/payment-methods')) as Map)['methods'] as List).cast<Map<String, dynamic>>());
+      final e = await guarded(context, () async => m = (((await api.call('GET', '/api/shop/payment-methods')) as Map)['methods'] as List).cast<Map<String, dynamic>>().where((x) => x['kind'] != 'online').toList());
       if (mounted) setState(() { _methods = m; _error = e; _method = m.isEmpty ? null : m.first['id'] as String; });
     });
   }
@@ -311,7 +311,7 @@ class _DonatePageState extends State<DonatePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final api = context.read<AppState>().api;
       List<Map<String, dynamic>> m = [];
-      final e = await guarded(context, () async => m = (((await api.call('GET', '/api/shop/payment-methods')) as Map)['methods'] as List).cast<Map<String, dynamic>>());
+      final e = await guarded(context, () async => m = (((await api.call('GET', '/api/shop/payment-methods')) as Map)['methods'] as List).cast<Map<String, dynamic>>().where((x) => x['kind'] != 'online').toList());
       if (mounted) setState(() { _methods = m; _error = e; _method = m.isEmpty ? null : m.first['id'] as String; });
     });
   }
