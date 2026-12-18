@@ -1,0 +1,19 @@
+# Lectures du jour (lectionnaire) — synchronisation AELF
+
+## Ce qui est fait
+- Source : API publique de l'AELF (`https://api.aelf.org/v1/messes/AAAA-MM-JJ/<zone>`), lectionnaire liturgique francophone : lectures, psaume avec refrain, acclamation, Évangile, avec leurs références.
+- `apps/admin/src/lib/aelf.ts` importe aujourd'hui + 3 jours à chaque passage de la tâche planifiée (`/api/jobs/run`), au fuseau de l'église. Texte HTML converti en texte brut, publié avec traduction « Lectionnaire AELF » et la source nommée dans l'app (« AELF — … (aelf.org) »).
+- **Jamais d'écrasement** d'une lecture saisie par l'église ; réponse inattendue ou erreur réseau = rien d'écrit, nouvel essai au passage suivant.
+- Rien n'est copié dans le dépôt : les textes sont lus à la demande puis stockés dans la base de l'église.
+
+## Activation (désactivée par défaut)
+Variables Vercel : `AELF_SYNC=1`, et `AELF_ZONE` (`romain` par défaut ; aussi `france`, `afrique`, `belgique`, `canada`, `luxembourg`, `suisse`). Calendrier régional : choisir la zone la plus proche du calendrier de l'église.
+
+## À régler avant d'activer en production
+Les textes du lectionnaire sont © AELF. L'API est publique, mais **je n'ai trouvé aucune condition de réutilisation écrite** sur aelf.org (les mentions légales n'en donnent pas). Avant d'activer : écrire à l'AELF (58 avenue de Breteuil, 75007 Paris ; formulaire de contact du site) pour obtenir son accord de réutilisation dans l'app de l'église. En attendant, la synchronisation reste éteinte et la saisie manuelle fonctionne comme avant.
+
+## Limites
+- Messe du jour uniquement (pas les messes de vigile/nuit ; une seule messe par jour).
+- Pas de lectionnaire hors ligne complet : seuls les jours importés sont disponibles ; le mode hors ligne (Lot 13) mettra en cache les jours déjà lus.
+- Pas d'évangéliaire illustré ni de commentaires : l'AELF fournit les textes, pas de méditation.
+- Si l'AELF change le format de son API, l'import s'arrête proprement (tests sur la forme attendue).
