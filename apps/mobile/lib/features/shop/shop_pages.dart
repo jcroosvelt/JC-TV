@@ -1,8 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../member/member_pages.dart' show guarded;
+
+/// Ouverture d'une page externe (remplaçable dans les tests). Navigateur du téléphone : jamais de saisie de carte dans l'app.
+typedef LinkOpener = Future<bool> Function(Uri url);
+LinkOpener openExternalLink = (u) => launchUrl(u, mode: LaunchMode.externalApplication);
 
 /// Montant en unités affichables (les montants voyagent en centimes, jamais en nombres à virgule).
 String money(int cents, String cur) {
@@ -182,7 +187,7 @@ class _OrderPageState extends State<OrderPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final api = context.read<AppState>().api;
       List<Map<String, dynamic>> m = [];
-      final e = await guarded(context, () async => m = (((await api.call('GET', '/api/shop/payment-methods')) as Map)['methods'] as List).cast<Map<String, dynamic>>().where((x) => x['kind'] != 'online').toList());
+      final e = await guarded(context, () async => m = (((await api.call('GET', '/api/shop/payment-methods')) as Map)['methods'] as List).cast<Map<String, dynamic>>());
       if (mounted) setState(() { _methods = m; _error = e; _method = m.isEmpty ? null : m.first['id'] as String; });
     });
   }
@@ -193,6 +198,29 @@ class _OrderPageState extends State<OrderPage> {
     final e = await guarded(context, () => api.call('POST', '/api/orders/${_o['id']}/payment', {'methodId': _method, 'payerReference': _ref.text.trim()}));
     if (!mounted) return;
     setState(() { _error = e; if (e == null) { _o = {..._o, 'status': 'payment_to_verify'}; _info = t('paymentDeclared'); } });
+  }
+
+  /// Paiement en ligne : ouvre la page du fournisseur. La commande ne passe « payée » que sur confirmation serveur.
+  Future<void> _payOnline() async {
+    final api = context.read<AppState>().api;
+    final t = Strings(context.read<AppState>().lang);
+    Map<String, dynamic>? r;
+    final e = await guarded(context, () async => r = (await api.call('POST', '/api/payments/checkout', {'target': 'order', 'orderId': _o['id'], 'methodId': _method})) as Map<String, dynamic>);
+    if (!mounted) return;
+    if (e != null || r == null) { setState(() { _error = e; _info = null; }); return; }
+    final ok = await openExternalLink(Uri.parse(r!['redirectUrl'] as String));
+    if (!mounted) return;
+    setState(() { _error = ok ? null : t('openLinkFailed'); _info = ok ? t('onlinePayPending') : null; });
+  }
+
+  /// Relit la commande auprès du serveur (seule source de vérité du paiement).
+  Future<void> _refresh() async {
+    final api = context.read<AppState>().api;
+    List<Map<String, dynamic>> list = [];
+    final e = await guarded(context, () async => list = (((await api.call('GET', '/api/orders')) as Map)['orders'] as List).cast<Map<String, dynamic>>());
+    if (!mounted) return;
+    final fresh = list.where((x) => x['id'] == _o['id']).firstOrNull;
+    setState(() { _error = e; if (fresh != null) _o = fresh; });
   }
 
   Future<void> _cancel() async {
@@ -225,9 +253,15 @@ class _OrderPageState extends State<OrderPage> {
             DropdownButtonFormField<String>(initialValue: _method, isExpanded: true, items: [for (final m in _methods) DropdownMenuItem(value: m['id'] as String, child: Text(m['label'] as String))], onChanged: (v) => setState(() => _method = v)),
             if (sel != null && (sel['instructions'] as String).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(sel['instructions'] as String)),
             const SizedBox(height: 12),
-            TextField(controller: _ref, maxLength: 120, decoration: InputDecoration(labelText: t('payerReference'), helperText: sel?['code'] == 'cash' ? null : t('payerReferenceHelp'))),
-            FilledButton(onPressed: _method == null ? null : _declare, child: Text(t('iHavePaid'))),
-            Text(t('verifyNote'), style: Theme.of(context).textTheme.bodySmall),
+            if (sel?['kind'] == 'online') ...[
+              FilledButton(onPressed: _payOnline, child: Text(t('payOnline'))),
+              OutlinedButton(onPressed: _refresh, child: Text(t('refreshStatus'))),
+              Text(t('onlineNote'), style: Theme.of(context).textTheme.bodySmall),
+            ] else ...[
+              TextField(controller: _ref, maxLength: 120, decoration: InputDecoration(labelText: t('payerReference'), helperText: sel?['code'] == 'cash' ? null : t('payerReferenceHelp'))),
+              FilledButton(onPressed: _method == null ? null : _declare, child: Text(t('iHavePaid'))),
+              Text(t('verifyNote'), style: Theme.of(context).textTheme.bodySmall),
+            ],
           ],
           const SizedBox(height: 16),
           OutlinedButton(onPressed: _cancel, child: Text(t('cancelOrder'))),
@@ -311,9 +345,25 @@ class _DonatePageState extends State<DonatePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final api = context.read<AppState>().api;
       List<Map<String, dynamic>> m = [];
-      final e = await guarded(context, () async => m = (((await api.call('GET', '/api/shop/payment-methods')) as Map)['methods'] as List).cast<Map<String, dynamic>>().where((x) => x['kind'] != 'online').toList());
+      final e = await guarded(context, () async => m = (((await api.call('GET', '/api/shop/payment-methods')) as Map)['methods'] as List).cast<Map<String, dynamic>>());
       if (mounted) setState(() { _methods = m; _error = e; _method = m.isEmpty ? null : m.first['id'] as String; });
     });
+  }
+
+  Future<void> _payOnline() async {
+    final t = Strings(context.read<AppState>().lang);
+    final cents = parseCents(_amount.text);
+    if (cents == null || cents <= 0) { setState(() { _error = t('amountInvalid'); _info = null; }); return; }
+    final api = context.read<AppState>().api;
+    Map<String, dynamic>? r;
+    final e = await guarded(context, () async => r = (await api.call('POST', '/api/payments/checkout', {
+      'target': 'donation', 'methodId': _method, 'donation': {'amountCents': cents, 'currency': _cur, 'fund': _fund, 'note': _note.text.trim()},
+    })) as Map<String, dynamic>);
+    if (!mounted) return;
+    if (e != null || r == null) { setState(() { _error = e; _info = null; }); return; }
+    final ok = await openExternalLink(Uri.parse(r!['redirectUrl'] as String));
+    if (!mounted) return;
+    setState(() { _error = ok ? null : t('openLinkFailed'); _info = ok ? t('onlineDonationPending') : null; if (ok) { _amount.clear(); _note.clear(); } });
   }
 
   Future<void> _send() async {
@@ -347,13 +397,16 @@ class _DonatePageState extends State<DonatePage> {
           DropdownButtonFormField<String>(initialValue: _method, isExpanded: true, decoration: InputDecoration(labelText: t('paymentMethod')), items: [for (final m in _methods) DropdownMenuItem(value: m['id'] as String, child: Text(m['label'] as String))], onChanged: (v) => setState(() => _method = v)),
           if (sel != null && (sel['instructions'] as String).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(sel['instructions'] as String)),
           const SizedBox(height: 12),
-          TextField(controller: _ref, maxLength: 120, decoration: InputDecoration(labelText: t('payerReference'), helperText: sel?['code'] == 'cash' ? null : t('payerReferenceHelp'))),
+          if (sel?['kind'] != 'online') TextField(controller: _ref, maxLength: 120, decoration: InputDecoration(labelText: t('payerReference'), helperText: sel?['code'] == 'cash' ? null : t('payerReferenceHelp'))),
           TextField(controller: _note, maxLength: 300, decoration: InputDecoration(labelText: t('orderNote'))),
           _err(context, _error),
           if (_info != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_info!)),
-          FilledButton(onPressed: _method == null ? null : _send, child: Text(t('iHaveGiven'))),
+          if (sel?['kind'] == 'online')
+            FilledButton(onPressed: _payOnline, child: Text(t('payOnline')))
+          else
+            FilledButton(onPressed: _method == null ? null : _send, child: Text(t('iHaveGiven'))),
           const SizedBox(height: 8),
-          Text(t('verifyNote'), style: Theme.of(context).textTheme.bodySmall),
+          Text(sel?['kind'] == 'online' ? t('onlineNote') : t('verifyNote'), style: Theme.of(context).textTheme.bodySmall),
         ],
       ]),
     );

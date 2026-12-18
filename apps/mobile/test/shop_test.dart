@@ -81,4 +81,47 @@ void main() {
     expect(find.text('Paiement à vérifier'), findsOneWidget);
     expect(find.text('Payée'), findsNothing);
   });
+
+  testWidgets('don en ligne : ouvre la page du fournisseur, sans jamais afficher « confirmé » côté application', (t) async {
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final opened = <Uri>[];
+    final saved = openExternalLink;
+    openExternalLink = (u) async { opened.add(u); return true; };
+    addTearDown(() => openExternalLink = saved);
+    String? body;
+    final server = fakeServer(config: cfgJson(modules: ['home', 'shop', 'donations']), extra: (r) async {
+      if (r.url.path == '/api/shop/payment-methods') {
+        return http.Response(jsonEncode({'methods': [{'id': 'm9', 'code': 'other', 'kind': 'online', 'label': 'Carte (en ligne)', 'instructions': ''}]}), 200, headers: {'content-type': 'application/json'});
+      }
+      if (r.url.path == '/api/payments/checkout') {
+        body = r.body;
+        return http.Response(jsonEncode({'redirectUrl': 'https://pay.example/session/abc'}), 201, headers: {'content-type': 'application/json'});
+      }
+      return null;
+    });
+    final s = makeState(server: server);
+    await t.pumpWidget(ChurchApp(state: s));
+    await t.pumpAndSettle();
+    await s.signIn('a@b.c', 'bon-mot-de-passe');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Profil').last);
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Faire un don'), 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Faire un don'));
+    await t.pumpAndSettle();
+    expect(find.text('Payer en ligne'), findsOneWidget);
+    expect(find.text('J\'ai effectué mon don'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Référence de votre paiement'), findsNothing);
+    await t.tap(find.text('Payer en ligne'));   // montant manquant : refus local
+    await t.pumpAndSettle();
+    expect(opened, isEmpty);
+    await t.enterText(find.widgetWithText(TextField, 'Montant'), '10');
+    await t.tap(find.text('Payer en ligne'));
+    await t.pumpAndSettle();
+    expect(body, contains('"amountCents":1000'));
+    expect(opened.single.toString(), 'https://pay.example/session/abc');
+    expect(find.textContaining('confirmé après réponse'), findsWidgets);
+  });
 }

@@ -25,5 +25,11 @@ Signature invalide → 400 sans détail ; notification authentique mais non conf
 5. Créer le moyen de paiement « en ligne » dans le tableau de bord (la création est refusée si le fournisseur n'est pas activé sur le serveur).
 6. Essai réel à petit montant, rapprochement avec le relevé du fournisseur, puis ouverture aux fidèles.
 
+## Écran « Payer en ligne » (app)
+Pour un moyen `kind='online'`, l'app n'affiche ni référence ni « J'ai payé » : un bouton « Payer en ligne » appelle `POST /api/payments/checkout`, puis ouvre l'adresse renvoyée dans le navigateur du téléphone (dépendance `url_launcher`, requête `<queries>` https dans le manifeste Android). Aucune carte n'est saisie dans l'app. Au retour, le message dit que le paiement sera confirmé après réponse du fournisseur ; « Actualiser le statut » relit la commande auprès du serveur, seule source de vérité.
+
+## Limitation de débit des notifications
+`POST /api/payments/webhook/[provider]` refuse au-delà de 120 notifications par minute et par fournisseur (429 + `Retry-After`), avant toute lecture de base ou vérification cryptographique (`src/lib/rate-limit.ts`). Limite honnête : le compteur est en mémoire, donc par instance serverless ; pour une limite globale, ajouter une règle de limitation dans le pare-feu Vercel sur ce chemin.
+
 ## Non fait (reporté)
-Écran « Payer en ligne » dans l'app (ouverture de la page https du fournisseur : demande un composant d'ouverture de liens, donc une dépendance supplémentaire et quelques centaines de Ko), retour automatique dans l'app après paiement, aucun fournisseur réel, limitation de débit sur l'adresse de notification, rapprochement avec un relevé fournisseur importé, remboursement initié depuis l'app (aujourd'hui : manuel et tracé).
+Retour automatique dans l'app après paiement (lien profond), aucun fournisseur réel, rapprochement avec un relevé fournisseur importé, remboursement initié depuis l'app (aujourd'hui : manuel et tracé).

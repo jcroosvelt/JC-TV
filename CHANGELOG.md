@@ -2,6 +2,7 @@
 
 ## [Non publié]
 ### Ajouté
+- Écran « Payer en ligne » dans l'app (ouverture du lien du fournisseur, statut relu côté serveur, jamais « payé » sans confirmation) et limitation à 120 notifications de paiement par minute et par fournisseur ; +3 tests serveur, +1 test mobile.
 - Architecture des paiements en ligne sans fournisseur activé (ADR-016, `docs/PAYMENTS.md`) : interface `PaymentProvider`, moyens de paiement « en ligne », démarrage de paiement, notifications signées re-vérifiées et idempotentes, états en cours/échoué/expiré, expiration planifiée ; migration 0011 ; 18 tests avec un faux fournisseur de test.
 - Lot 12 : boutique (catalogue, stock, commandes, retrait/livraison), dons par fonds, moyens de paiement configurables, paiements manuels déclarés puis vérifiés (confirmation, rejet, remboursement tracé), rapprochement par devise/moyen/statut, export CSV, panneau du tableau de bord, pages de l'app (Boutique, Faire un don, Mes commandes) ; migration 0010 ; 26 tests serveur + 2 tests Flutter. Pas de paiement en ligne (ADR-015).
 - Onglet Bible à la place de Prière, direct ouvert sur le lecteur avec chat, vocabulaire catholique, logo Saint Jude (accueil, connexion, icône du lanceur).

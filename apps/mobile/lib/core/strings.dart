@@ -6,6 +6,10 @@ class Strings {
 
   static const _t = <String, Map<String, String>>{
     'fr': {
+      'payOnline': 'Payer en ligne', 'refreshStatus': 'Actualiser le statut', 'openLinkFailed': 'Impossible d\'ouvrir la page de paiement.',
+      'onlineNote': 'Vous serez redirigé vers le service de paiement, hors de l\'application : n\'y saisissez jamais vos informations ailleurs. Votre paiement n\'est confirmé qu\'après réponse du service de paiement.',
+      'onlinePayPending': 'Page de paiement ouverte. Après paiement, revenez ici et touchez « Actualiser le statut » : la commande sera marquée payée seulement après confirmation.',
+      'onlineDonationPending': 'Page de paiement ouverte. Votre don sera confirmé après réponse du service de paiement ; retrouvez-le dans « Mes dons ».',
       'shop': 'Boutique',
       'myOrders': 'Mes commandes',
       'noProducts': 'Aucun article pour le moment.',
