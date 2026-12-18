@@ -83,7 +83,12 @@ class _EventCard extends StatelessWidget {
           if (description.isNotEmpty) ...[const SizedBox(height: 8), Text(description)],
           if (event['registrationOpen'] == true && !cancelled) ...[
             const SizedBox(height: 8),
-            Text(capacity == null ? '$count ${t('registrations')}' : '${(capacity - count).clamp(0, capacity)} ${t('spotsLeft')}'),
+            Text(capacity == null
+                ? '$count ${t('registrations')}'
+                : () {
+                    final left = (capacity - count).clamp(0, capacity);
+                    return '$left ${t(left == 1 ? 'spotLeft' : 'spotsLeft')}';
+                  }()),
             const SizedBox(height: 8),
             if (registered)
               OutlinedButton(onPressed: () => s.toggleRegistration(event), child: Text('${t('registered')} — ${t('unregister')}'))

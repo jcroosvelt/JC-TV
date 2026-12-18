@@ -229,21 +229,28 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
           if (_prayer.isEmpty && _pastoral.isEmpty && _error == null) Text(t('noRequests')),
           for (final p in _pastoral)
             Card(
-              child: ListTile(
-                title: Text('${t('k_${p['kind']}')} — ${p['subject']}'),
-                subtitle: Text([t('s_${p['status']}'), if ((p['response'] as String).isNotEmpty) '${t('response')} : ${p['response']}'].join('\n')),
-                isThreeLine: (p['response'] as String).isNotEmpty,
-                trailing: (p['status'] == 'new' || p['status'] == 'scheduled')
-                    ? TextButton(onPressed: () => _act(() => s.api.call('POST', '/api/pastoral-requests/${p['id']}/cancel')), child: Text(t('cancelRequest')))
-                    : null,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${t('k_${p['kind']}')} — ${p['subject']}', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(t('s_${p['status']}')),
+                  if ((p['response'] as String).isNotEmpty) Text('${t('response')} : ${p['response']}'),
+                  if (p['status'] == 'new' || p['status'] == 'scheduled')
+                    Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _act(() => s.api.call('POST', '/api/pastoral-requests/${p['id']}/cancel')), child: Text(t('cancelRequest')))),
+                ]),
               ),
             ),
           for (final p in _prayer)
             Card(
-              child: ListTile(
-                title: Text(p['body'] as String, maxLines: 3, overflow: TextOverflow.ellipsis),
-                subtitle: Text([t('s_${p['status']}'), if (p['sharePublic'] == true) t('m_${p['moderation']}')].join(' — ')),
-                trailing: TextButton(onPressed: () => _act(() => s.api.call('DELETE', '/api/prayer-requests/${p['id']}')), child: Text(t('deleteRequest'))),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(p['body'] as String, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text([t('s_${p['status']}'), if (p['sharePublic'] == true) t('m_${p['moderation']}')].join(' — ')),
+                  Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _act(() => s.api.call('DELETE', '/api/prayer-requests/${p['id']}')), child: Text(t('deleteRequest')))),
+                ]),
               ),
             ),
         ]),
