@@ -2,8 +2,8 @@ import { withChurch } from "./db";
 
 /**
  * Synchronisation des lectures du jour depuis l'API publique de l'AELF (lectionnaire liturgique francophone).
- * DÉSACTIVÉE par défaut (AELF_SYNC=1 pour l'activer) : les textes sont © AELF ; l'Église qui active la synchronisation
- * doit s'être assurée de son droit de les reproduire (voir docs/LECTIONNAIRE.md). Jamais d'écrasement d'une lecture saisie à la main.
+ * ACTIVÉE par défaut sur décision du propriétaire (AELF_SYNC=0 pour la couper) : les textes sont © AELF ; l'accord de réutilisation
+ * de l'AELF reste à obtenir par l'Église (voir docs/LECTIONNAIRE.md). Jamais d'écrasement d'une lecture saisie à la main.
  */
 const ZONES = ["romain", "france", "afrique", "belgique", "canada", "luxembourg", "suisse"] as const;
 const SOURCE = "AELF — Association Épiscopale Liturgique pour les pays Francophones (aelf.org)";
@@ -49,7 +49,7 @@ export function parseMesse(json: unknown): { reference: string; body: string } |
   return { reference: refs.join(" ; ").slice(0, 200) || "Lectures du jour", body };
 }
 
-export function aelfEnabled() { return process.env.AELF_SYNC === "1"; }
+export function aelfEnabled() { return process.env.AELF_SYNC !== "0"; }
 function zone() { const z = process.env.AELF_ZONE ?? "romain"; return (ZONES as readonly string[]).includes(z) ? z : "romain"; }
 
 /** Importe aujourd'hui et les jours suivants. N'écrase jamais une lecture existante. Échec réseau = on réessaie au prochain passage. */

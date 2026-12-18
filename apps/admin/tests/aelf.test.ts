@@ -70,14 +70,14 @@ describe("lectures AELF", () => {
     expect(parseMesse({ messes: [{ lectures: [] }] })).toBeNull();
     expect(parseMesse(null)).toBeNull();
   });
-  it("désactivée par défaut : aucun appel réseau, aucune écriture", async () => {
-    delete process.env.AELF_SYNC;
+  it("coupée avec AELF_SYNC=0 : aucun appel réseau, aucune écriture", async () => {
+    process.env.AELF_SYNC = "0";
     let calls = 0;
     const r = await syncAelfReadings(A, async () => { calls++; throw new Error("ne doit pas être appelé"); });
     expect(r.enabled).toBe(false); expect(calls).toBe(0);
   });
-  it("activée : importe 4 jours publiés, avec la source AELF, puis ne réimporte pas", async () => {
-    process.env.AELF_SYNC = "1";
+  it("activée par défaut : importe 4 jours publiés, avec la source AELF, puis ne réimporte pas", async () => {
+    delete process.env.AELF_SYNC;
     const urls: string[] = [];
     const f: FetchLike = async (u) => { urls.push(u); return ok(SAMPLE)(u); };
     const r = await syncAelfReadings(A, f);

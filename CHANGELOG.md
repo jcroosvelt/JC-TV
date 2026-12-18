@@ -2,7 +2,7 @@
 
 ## [Non publié]
 ### Ajouté
-- Synchronisation automatique des lectures du jour depuis le lectionnaire de l'AELF (désactivée par défaut, `AELF_SYNC=1`, jamais d'écrasement d'une saisie, source affichée) ; docs/LECTIONNAIRE.md ; 6 tests. L'accord de réutilisation de l'AELF reste à obtenir avant activation.
+- Synchronisation automatique des lectures du jour depuis le lectionnaire de l'AELF (activée par défaut à la demande du propriétaire, coupée par `AELF_SYNC=0`, jamais d'écrasement d'une saisie, source affichée) ; docs/LECTIONNAIRE.md ; 6 tests. L'accord de réutilisation de l'AELF reste à obtenir.
 - Écran « Payer en ligne » dans l'app (ouverture du lien du fournisseur, statut relu côté serveur, jamais « payé » sans confirmation) et limitation à 120 notifications de paiement par minute et par fournisseur ; +3 tests serveur, +1 test mobile.
 - Architecture des paiements en ligne sans fournisseur activé (ADR-016, `docs/PAYMENTS.md`) : interface `PaymentProvider`, moyens de paiement « en ligne », démarrage de paiement, notifications signées re-vérifiées et idempotentes, états en cours/échoué/expiré, expiration planifiée ; migration 0011 ; 18 tests avec un faux fournisseur de test.
 - Lot 12 : boutique (catalogue, stock, commandes, retrait/livraison), dons par fonds, moyens de paiement configurables, paiements manuels déclarés puis vérifiés (confirmation, rejet, remboursement tracé), rapprochement par devise/moyen/statut, export CSV, panneau du tableau de bord, pages de l'app (Boutique, Faire un don, Mes commandes) ; migration 0010 ; 26 tests serveur + 2 tests Flutter. Pas de paiement en ligne (ADR-015).
