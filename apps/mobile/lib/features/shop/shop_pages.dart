@@ -108,7 +108,7 @@ class CheckoutPage extends StatefulWidget {
 }
 
 class _CheckoutPageState extends State<CheckoutPage> {
-  late final _name = TextEditingController(text: context.read<AppState>().me?['displayName'] as String? ?? '');
+  late final _name = TextEditingController(text: ((context.read<AppState>().me?['user'] as Map?)?['displayName'] as String?) ?? '');
   final _phone = TextEditingController(), _addr = TextEditingController(), _note = TextEditingController();
   String _mode = 'pickup';
   bool _busy = false;

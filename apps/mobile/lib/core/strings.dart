@@ -17,7 +17,7 @@ class Strings {
       'total': 'Total',
       'contactName': 'Nom',
       'contactPhone': 'Téléphone',
-      'pickup': 'Retrait à la paroisse',
+      'pickup': 'Retrait',
       'delivery': 'Livraison',
       'deliveryAddress': 'Adresse de livraison',
       'orderNote': 'Message (facultatif)',
