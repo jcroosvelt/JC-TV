@@ -20,8 +20,8 @@ export default function Invitation() {
       <h1>Activer mon compte</h1>
       <form onSubmit={submit} style={css.card}>
         <label>Votre nom<input style={css.input} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} required autoComplete="name" /></label>
-        <label>Mot de passe (10 caractères minimum)<input style={css.input} type="password" minLength={10} value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="new-password" /></label>
-        <label>Confirmer le mot de passe<input style={css.input} type="password" minLength={10} value={pw2} onChange={(e) => setPw2(e.target.value)} required autoComplete="new-password" /></label>
+        <label>Mot de passe (8 caractères minimum)<input style={css.input} type="password" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="new-password" /></label>
+        <label>Confirmer le mot de passe<input style={css.input} type="password" minLength={8} value={pw2} onChange={(e) => setPw2(e.target.value)} required autoComplete="new-password" /></label>
         {err && <div role="alert" style={css.err}>{err}</div>}
         <button style={css.btn} type="submit">Activer</button>
       </form>

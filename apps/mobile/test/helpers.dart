@@ -69,7 +69,7 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
       case 'PATCH /api/me/profile': return j({'displayName': 'Nouveau', 'locale': 'ht'});
       case 'POST /api/me/password':
         final b = jsonDecode(req.body) as Map;
-        return (b['next'] as String).length < 10 ? j({'error': 'Mot de passe : 10 caractères minimum.'}, 400) : j({'revokedSessions': 1});
+        return (b['next'] as String).length < 8 ? j({'error': 'Mot de passe : 8 caractères minimum.'}, 400) : j({'revokedSessions': 1});
       case 'GET /api/prayer-requests/wall': return j([{'id': 'w1', 'body': 'Pour la paix', 'category': 'family'}]);
       case 'POST /api/prayer-requests':
         sent?.add(jsonDecode(req.body) as Map<String, dynamic>);

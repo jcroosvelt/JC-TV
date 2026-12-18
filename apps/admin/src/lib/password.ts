@@ -6,7 +6,7 @@ const opts: ScryptOptions = { N, r: R, p: P, maxmem: 128 * N * R * 2 };
 const derive = (pw: string, salt: Buffer, o: ScryptOptions = opts) =>
   new Promise<Buffer>((res, rej) => scrypt(pw.normalize("NFKC"), salt, KEYLEN, o, (e, k) => (e ? rej(e) : res(k))));
 
-export const MIN_PASSWORD_LENGTH = 10;
+export const MIN_PASSWORD_LENGTH = 8;
 
 export async function hashPassword(pw: string): Promise<string> {
   const salt = randomBytes(16);

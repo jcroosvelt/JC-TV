@@ -64,7 +64,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   const SizedBox(height: 16),
                   TextFormField(controller: _email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: InputDecoration(labelText: t('email'), border: const OutlineInputBorder()), validator: req),
                   const SizedBox(height: 16),
-                  TextFormField(controller: _pw, obscureText: true, autofillHints: const [AutofillHints.newPassword], decoration: InputDecoration(labelText: t('password'), border: const OutlineInputBorder()), validator: (v) => (v ?? '').length < 10 ? t('passwordShort') : null),
+                  TextFormField(controller: _pw, obscureText: true, autofillHints: const [AutofillHints.newPassword], decoration: InputDecoration(labelText: t('password'), border: const OutlineInputBorder()), validator: (v) => (v ?? '').length < 8 ? t('passwordShort') : null),
                   const SizedBox(height: 16),
                   TextFormField(controller: _pw2, obscureText: true, decoration: InputDecoration(labelText: t('confirmPassword'), border: const OutlineInputBorder()), validator: (v) => v != _pw.text ? t('passwordsDiffer') : null),
                   const SizedBox(height: 8),

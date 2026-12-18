@@ -90,10 +90,10 @@ void main() {
     await t.tap(find.text('Profil').last);
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextField, 'Mot de passe actuel'), 'ancien-mot-de-passe');
-    await t.enterText(find.widgetWithText(TextField, 'Nouveau mot de passe (10 caractères minimum)'), 'court');
+    await t.enterText(find.widgetWithText(TextField, 'Nouveau mot de passe (8 caractères minimum)'), 'court');
     await t.tap(find.widgetWithText(OutlinedButton, 'Changer le mot de passe'));
     await t.pumpAndSettle();
-    expect(find.textContaining('10 caractères minimum.'), findsWidgets);
+    expect(find.textContaining('8 caractères minimum.'), findsWidgets);
     await t.ensureVisible(find.text('Demander la suppression de mon compte'));
     await t.tap(find.text('Demander la suppression de mon compte'));
     await t.pumpAndSettle();

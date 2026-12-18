@@ -34,7 +34,7 @@ void main() {
     await t.tap(find.byType(CheckboxListTile));
     await t.tap(find.widgetWithText(FilledButton, 'Créer un compte'));
     await t.pumpAndSettle();
-    expect(find.text('10 caractères minimum.'), findsOneWidget);
+    expect(find.text('8 caractères minimum.'), findsOneWidget);
     expect(sent, isEmpty);
     await fill(t, 'Marie', 'marie@test.fr', 'mot-de-passe-long', 'autre-chose-ici');
     await t.tap(find.widgetWithText(FilledButton, 'Créer un compte'));
