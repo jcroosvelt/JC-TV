@@ -18,3 +18,6 @@ Le logo de l'église (vitrail de saint Jude, même image que dans l'app) remplac
 
 ## Lot 19 : audio en direct depuis le tableau de bord
 Panneau « Diffuser du son en direct » (micro → MP3 → HLS audio), migration 0019, routes `api/admin/live-audio/*` et `api/live-audio/{clé}/*`, tests `live-audio.test.ts`. Voir ADR-021.
+
+## Audio en direct : source « fichiers audio »
+Le panneau peut diffuser une liste de fichiers audio (musique) au lieu du micro ; arrêt automatique en fin de liste. Testé dans Chromium avec deux MP3.

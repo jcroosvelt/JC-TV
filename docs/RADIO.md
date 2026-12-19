@@ -26,3 +26,5 @@ Tableau de bord → **Direct, radio et médias** → ajouter un média de type *
 Onglet **Médias → Diffuser du son en direct** : titre, choix du micro, « Démarrer ». Le micro est envoyé par morceaux de 6 s au serveur, qui les publie comme radio. Les fidèles l'écoutent depuis la carte radio de l'accueil avec ~15-25 s de retard. « Terminer la diffusion » la masque. Gardez l'onglet ouvert. Limites : voir ADR-021 (non testé sur téléphone réel).
 
 **Lien YouTube ?** Extraire le son d'une vidéo YouTube pour le rediffuser n'est pas autorisé par les conditions de YouTube et n'est pas implémenté. Possible en règle : intégrer le lecteur YouTube officiel (son + image, au premier plan) ou ouvrir le lien.
+
+**Diffuser de la musique (fichiers audio) :** dans le même panneau, choisir « Fichiers audio » puis un ou plusieurs MP3/audio de votre ordinateur. Ils sont lus l'un après l'autre à vitesse normale (vous ne les entendez pas sur l'ordinateur) et la diffusion s'arrête à la fin de la liste. Ne diffuser que de la musique dont l'église détient les droits. Pas de bibliothèque de morceaux enregistrés dans l'app pour l'instant (pas de stockage de fichiers).

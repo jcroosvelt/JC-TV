@@ -22,13 +22,16 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState("");
   const [muted, setMuted] = useState(false);
+  const [source, setSource] = useState<"mic" | "files">("mic");
+  const [files, setFiles] = useState<File[]>([]);
+  const [now, setNow] = useState("");
   const [level, setLevel] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [sent, setSent] = useState(0);
   const [pending, setPending] = useState(0);
   const [problem, setProblem] = useState("");
   const mutedRef = useRef(false);
-  const st = useRef<{ ctx: AudioContext; stream: MediaStream; node: ScriptProcessorNode; stopped: boolean; id: string } | null>(null);
+  const st = useRef<{ ctx: AudioContext; stream: MediaStream | null; node: ScriptProcessorNode; stopped: boolean; id: string } | null>(null);
 
   const refresh = useCallback(async () => { setLive(await api<Live>("/api/admin/live-audio")); }, [api]);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -47,25 +50,43 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
 
   async function start() {
     setProblem("");
-    if (!navigator.mediaDevices?.getUserMedia) { setProblem("Ce navigateur ne permet pas d'utiliser le micro (HTTPS requis)."); return; }
-    let stream: MediaStream;
-    try {
+    if (source === "mic" && !navigator.mediaDevices?.getUserMedia) { setProblem("Ce navigateur ne permet pas d'utiliser le micro (HTTPS requis)."); return; }
+    let stream: MediaStream | null = null;
+    if (source === "files" && files.length === 0) { setProblem("Choisissez au moins un fichier audio."); return; }
+    if (source === "mic") try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     } catch { setProblem("Accès au micro refusé. Autorisez le micro pour ce site dans le navigateur, puis recommencez."); return; }
-    await listDevices();
+    if (source === "mic") await listDevices();
     let id = "";
     try { id = (await api<{ id: string }>("/api/admin/live-audio", { method: "POST", body: JSON.stringify({ title }) })).id; }
-    catch (e) { stream.getTracks().forEach((t) => t.stop()); setProblem(e instanceof Error ? e.message : "Démarrage impossible."); return; }
+    catch (e) { stream?.getTracks().forEach((t) => t.stop()); setProblem(e instanceof Error ? e.message : "Démarrage impossible."); return; }
 
     const { Mp3Encoder } = await import("@breezystack/lamejs");
     const ctx = new AudioContext();
     const rate = ctx.sampleRate;
-    const src = ctx.createMediaStreamSource(stream);
+    const objectUrls: string[] = [];
+    const player = new Audio();
+    let src: AudioNode;
+    if (stream) src = ctx.createMediaStreamSource(stream);
+    else { player.crossOrigin = "anonymous"; src = ctx.createMediaElementSource(player); }
     const node = ctx.createScriptProcessor(4096, 1, 1);
     const sink = ctx.createGain(); sink.gain.value = 0;                 // le micro n'est jamais renvoyé dans les haut-parleurs
     src.connect(node); node.connect(sink); sink.connect(ctx.destination);
     const state = { ctx, stream, node, stopped: false, id };
     st.current = state;
+    if (!stream) {
+      // Musique : les fichiers sont lus l'un après l'autre (à vitesse normale) et envoyés comme le micro. Vous ne les entendez pas ici.
+      let k = 0;
+      const next = () => {
+        if (state.stopped) return;
+        if (k >= files.length) { setNow("Liste terminée"); setTimeout(() => { if (!state.stopped) void stopRef.current(); }, 4000); return; }
+        const f = files[k++]!; setNow(f.name);
+        const u = URL.createObjectURL(f); objectUrls.push(u); player.src = u;
+        player.play().catch(() => { setProblem(`Impossible de lire « ${f.name} ».`); next(); });
+      };
+      player.onended = next; player.onerror = () => { setProblem(`Fichier illisible : ${files[k - 1]?.name ?? ""}`); next(); };
+      void ctx.resume().then(next);
+    }
 
     const queue: Job[] = []; let seq = 0, uploading = false, failed = false;
     let chunks: Int16Array[] = []; let samples = 0;
@@ -114,14 +135,15 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
       if (samples >= rate * SEGMENT_SECONDS) flush(false);
     };
     (state as typeof state & { finish?: () => Promise<void> }).finish = async () => {
-      state.stopped = true; node.disconnect(); src.disconnect(); stream.getTracks().forEach((t) => t.stop());
+      state.stopped = true; player.pause(); node.disconnect(); src.disconnect(); stream?.getTracks().forEach((t) => t.stop()); objectUrls.forEach((u) => URL.revokeObjectURL(u));
       flush(true);
       for (let i = 0; i < 600 && (queue.length || uploading) && !failed; i++) await new Promise((res) => setTimeout(res, 300));
       await ctx.close().catch(() => undefined);
     };
-    setElapsed(0); setSent(0); setPending(0); setMuted(false); setCapturing(true); await refresh();
+    setNow(""); setElapsed(0); setSent(0); setPending(0); setMuted(false); setCapturing(true); await refresh();
   }
 
+  const stopRef = useRef<() => Promise<void>>(async () => undefined);
   async function stop() {
     const s = st.current as (typeof st.current & { finish?: () => Promise<void> }) | null;
     await run(async () => {
@@ -132,6 +154,7 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
     }, "Diffusion terminée.");
   }
 
+  stopRef.current = stop;
   return (
     <section className="card" aria-labelledby="live-audio-title">
       <h2 id="live-audio-title">Diffuser du son en direct</h2>
@@ -139,22 +162,35 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
         <>
           <p className="muted">Votre micro est envoyé directement à la radio de l&apos;application, sans service externe. Gardez cet onglet ouvert pendant toute la diffusion. Délai d&apos;écoute : environ 15 à 25 secondes.</p>
           <label>Titre de la diffusion<input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></label>
-          <label>Micro
+          <label>Source du son
+            <select value={source} onChange={(e) => setSource(e.target.value as "mic" | "files")}>
+              <option value="mic">Micro (voix, messe, instruments)</option>
+              <option value="files">Fichiers audio (musique, MP3…)</option>
+            </select>
+          </label>
+          {source === "files" && (
+            <label>Fichiers audio (lus l&apos;un après l&apos;autre)
+              <input type="file" accept="audio/*" multiple onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
+              {files.length > 0 && <span className="muted">{files.length} fichier(s) : {files.map((f) => f.name).join(", ")}</span>}
+            </label>
+          )}
+          {source === "files" && <p className="muted">Ne diffusez que de la musique dont l&apos;église a les droits (œuvres libres, compositions de la chorale, licence). La diffusion s&apos;arrête à la fin de la liste.</p>}
+          {source === "mic" && <label>Micro
             <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
               <option value="">Micro par défaut</option>
               {devices.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Micro ${i + 1}`}</option>)}
             </select>
-          </label>
+          </label>}
           <div className="actions"><button className="btn" disabled={!title.trim()} onClick={() => void start()}>Démarrer la diffusion</button></div>
         </>
       )}
       {capturing && (
         <>
-          <p><strong>EN DIRECT</strong> — {fmt(elapsed)} · {sent} segment(s) envoyé(s){pending > 1 ? ` · ${pending} en attente` : ""}</p>
+          <p><strong>EN DIRECT</strong> — {fmt(elapsed)} · {sent} segment(s) envoyé(s){pending > 1 ? ` · ${pending} en attente` : ""}{now ? ` · ${now}` : ""}</p>
           <div role="meter" aria-label="Niveau du micro" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)} style={{ height: 12, background: "#e5e7eb", borderRadius: 6, overflow: "hidden" }}>
             <div style={{ width: `${Math.min(100, Math.round(level * 100))}%`, height: "100%", background: level > 0.95 ? "#dc2626" : "#16a34a", transition: "width .1s" }} />
           </div>
-          {!muted && level < 0.01 && elapsed > 5 && <p className="muted">Aucun son détecté : vérifiez le micro choisi et le volume.</p>}
+          {!muted && level < 0.01 && elapsed > 5 && !now && <p className="muted">Aucun son détecté : vérifiez le micro choisi et le volume.</p>}
           <div className="actions">
             <button className="btn btn-ghost" onClick={() => setMuted((m) => !m)}>{muted ? "Réactiver le micro" : "Couper le micro (silence)"}</button>
             <button className="btn btn-danger" onClick={() => void stop()}>Terminer la diffusion</button>
