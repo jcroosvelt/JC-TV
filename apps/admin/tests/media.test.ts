@@ -72,6 +72,20 @@ describe("médias", () => {
       await expect(createMedia(media, { ...base, kind: "teaching", playbackUrl: u })).rejects.toMatchObject({ status: 400 });
     await expect(createMedia(media, { ...base, kind: "teaching", thumbnailUrl: "http://x.org/i.png" })).rejects.toMatchObject({ status: 400 });
   });
+  it("liens YouTube : normalisés, provider youtube, faux liens refusés", async () => {
+    const id = "dQw4w9WgXcQ"; const made: string[] = [];
+    for (const u of [`https://youtu.be/${id}?t=5`, `https://m.youtube.com/watch?v=${id}&feature=share`, `https://www.youtube.com/live/${id}?si=x`, `https://www.youtube.com/embed/${id}`]) {
+      const m = await createMedia(media, { ...base, kind: "live", liveStatus: "scheduled", playbackUrl: u });
+      made.push(m.id); expect(m.playbackUrl).toBe(`https://www.youtube.com/watch?v=${id}`); expect(m.provider).toBe("youtube");
+    }
+    for (const u of ["https://www.youtube.com/", "https://www.youtube.com/watch?v=court", "https://youtu.be/", "https://www.youtube.com/@chaine"])
+      await expect(createMedia(media, { ...base, kind: "live", liveStatus: "scheduled", playbackUrl: u })).rejects.toMatchObject({ status: 400 });
+    const x = await createMedia(media, { ...base, kind: "teaching", playbackUrl: "https://notyoutube.com/watch?v=dQw4w9WgXcQ" });
+    made.push(x.id); expect(x.provider).toBe("hls"); expect(x.playbackUrl).toContain("notyoutube.com");
+    const y = await updateMedia(media, x.id, { playbackUrl: `https://youtu.be/${id}` });
+    expect(y.provider).toBe("youtube");
+    await owner.query("DELETE FROM media_items WHERE id = ANY($1::uuid[])", [made]);   // ne pas fausser les autres tests
+  });
   it("l'état de direct n'existe que pour un direct", async () => {
     await expect(createMedia(media, { ...base, kind: "live" })).rejects.toMatchObject({ status: 400 });
     await expect(createMedia(media, { ...base, kind: "teaching", liveStatus: "live" })).rejects.toMatchObject({ status: 400 });

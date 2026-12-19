@@ -56,4 +56,12 @@ void main() {
     expect(find.text('Orateur : Pasteur Jean'), findsOneWidget);
     expect(find.textContaining('Droits : Droits réservés'), findsOneWidget);
   });
+
+  test('youtubeVideoId : seulement les adresses watch?v=ID enregistrées par le serveur', () {
+    expect(youtubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+    expect(youtubeVideoId('https://www.youtube.com/watch?v=court'), isNull);
+    expect(youtubeVideoId('http://www.youtube.com/watch?v=dQw4w9WgXcQ'), isNull);
+    expect(youtubeVideoId('https://evil.example/watch?v=dQw4w9WgXcQ'), isNull);
+    expect(youtubeVideoId('https://cdn.example/live.m3u8'), isNull);
+  });
 }

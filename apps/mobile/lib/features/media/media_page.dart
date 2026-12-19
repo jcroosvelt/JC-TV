@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import 'live_chat.dart';
 import '../../ui/offline_notice.dart';
 import '../../core/app_state.dart';
@@ -11,7 +13,55 @@ import 'radio_widgets.dart';
 
 /// Surface de lecture (remplaçable dans les tests : le lecteur natif n'existe pas hors appareil).
 typedef MediaSurfaceBuilder = Widget Function(BuildContext context, Map<String, dynamic> item);
-MediaSurfaceBuilder mediaSurfaceBuilder = (context, item) => item['kind'] == 'radio' ? RadioSurface(item: item) : _NativeSurface(item: item);
+MediaSurfaceBuilder mediaSurfaceBuilder = (context, item) => item['kind'] == 'radio'
+    ? RadioSurface(item: item)
+    : youtubeVideoId(item['playbackUrl'] as String? ?? '') != null ? YoutubeSurface(item: item) : _NativeSurface(item: item);
+
+/// Identifiant d'une vidéo YouTube dans l'adresse enregistrée par le serveur (watch?v=ID), sinon null.
+String? youtubeVideoId(String url) {
+  final u = Uri.tryParse(url);
+  if (u == null || u.scheme != 'https' || !(u.host == 'www.youtube.com' || u.host == 'youtube.com')) return null;
+  final id = u.queryParameters['v'];
+  return id != null && RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(id) ? id : null;
+}
+
+/// Lecteur YouTube officiel intégré (direct ou replay) + lien de secours vers YouTube.
+class YoutubeSurface extends StatefulWidget {
+  final Map<String, dynamic> item;
+  const YoutubeSurface({super.key, required this.item});
+  @override
+  State<YoutubeSurface> createState() => _YoutubeSurfaceState();
+}
+
+class _YoutubeSurfaceState extends State<YoutubeSurface> {
+  late final YoutubePlayerController _c;
+  late final String _id;
+  @override
+  void initState() {
+    super.initState();
+    _id = youtubeVideoId(widget.item['playbackUrl'] as String)!;
+    _c = YoutubePlayerController.fromVideoId(videoId: _id, autoPlay: false, params: const YoutubePlayerParams(showFullscreenButton: true, strictRelatedVideos: true));
+  }
+
+  @override
+  void dispose() {
+    _c.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings(context.read<AppState>().lang);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      YoutubePlayer(controller: _c, aspectRatio: 16 / 9),
+      TextButton.icon(
+        onPressed: () => launchUrl(Uri.parse('https://www.youtube.com/watch?v=$_id'), mode: LaunchMode.externalApplication),
+        icon: const Icon(Icons.open_in_new, size: 18),
+        label: Text(t('openYoutube')),
+      ),
+    ]);
+  }
+}
 
 class MediaPage extends StatefulWidget {
   const MediaPage({super.key});

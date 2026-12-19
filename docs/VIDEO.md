@@ -1,6 +1,6 @@
 # Vidéo : téléverser une vidéo et émettre en direct (Lot 9B — architecture)
 
-**État : architecture préparée, rien n'est branché.** Aucun compte fournisseur n'a été créé (décision du propriétaire). Le code `apps/admin/src/lib/video-providers.ts` définit le contrat et contient un faux fournisseur testé ; l'écran d'envoi et la base de données seront ajoutés quand le compte existera.
+**État : lien YouTube livré et testé ; entrées de direct OBS/régie (Cloudflare Stream) préparées mais désactivées tant qu'aucun compte n'existe.** Aucun compte fournisseur n'a été créé (décision du propriétaire). Le code `apps/admin/src/lib/video-providers.ts` définit le contrat et contient un faux fournisseur testé ; l'écran d'envoi et la base de données seront ajoutés quand le compte existera.
 
 ## Ce que veut le propriétaire
 1. **Diffuser une vidéo en l'envoyant simplement depuis le tableau de bord** (pas besoin de lien YouTube ou autre).
@@ -35,3 +35,23 @@ La **clé d'émission est un secret** : visible uniquement avec la permission `m
 
 ## Non vérifié
 `CloudflareStreamProvider` est écrit d'après la documentation publique et n'a **jamais été exécuté contre un vrai compte** ; ses tests utilisent un faux `fetch` et ne prouvent que la forme des requêtes.
+
+
+## Trois façons de diffuser un direct (état réel)
+| Source | État | Ce qu'il faut |
+|---|---|---|
+| **Lien YouTube** (direct ou replay) | **Livré** : « Nouveau média » accepte watch, youtu.be, /live/, /embed/, /shorts/ ; le serveur ne garde que l'adresse canonique `watch?v=ID` (identifiant validé) ; l'app l'affiche dans le lecteur YouTube officiel intégré (+ bouton « Ouvrir dans YouTube »). Aucune extraction de flux (interdite par les conditions de YouTube). | Rien. Non vérifié sur téléphone réel (le bac à sable n'accède pas à YouTube). |
+| **OBS** | **Architecture prête, désactivée** : onglet Médias → « Direct vidéo : OBS et régie » (migration 0021, `lib/live-inputs.ts`, routes `/api/admin/live-inputs`). Adresse RTMPS + clé relues chez le fournisseur, jamais stockées. | Compte Cloudflare Stream + variables Vercel (ci-dessous). **Gratuit en attendant** : OBS → YouTube Live → coller le lien. |
+| **Régie vidéo** (ATEM, vMix, Livestream Studio, encodeur matériel) | Même entrée que OBS : RTMPS, ou **SRT** si la régie le gère (adresse, identifiant de flux, mot de passe affichés). Une régie sans sortie réseau (HDMI seulement) passe par un encodeur HDMI → RTMP. | Idem. |
+
+### Activer Cloudflare Stream (action du propriétaire)
+1. Vérifier les tarifs (minutes stockées/diffusées) et fixer un budget maximal.
+2. Créer le compte et un jeton limité à « Stream : Edit » (jamais dans le chat ni dans le dépôt).
+3. Variables Vercel : `VIDEO_PROVIDER=cloudflare`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_STREAM_TOKEN`, `CLOUDFLARE_STREAM_CUSTOMER_CODE`, puis redéployer.
+4. Essai réel : créer une entrée, émettre depuis OBS, vérifier l'image dans l'app, terminer, supprimer l'entrée.
+
+### Flux d'un direct OBS / régie
+Créer l'entrée (titre + droits) → un direct « brouillon » est créé dans les médias → « Réglages OBS / régie » affiche serveur et clé (masquée) → démarrer l'émission → « Passer en direct » annonce aux fidèles (bandeau + chat) → « Terminer » → « Supprimer » efface l'entrée chez le fournisseur (plus de coût) et archive le direct. Si l'enregistrement en base échoue après la création chez le fournisseur, l'entrée est supprimée automatiquement (testé).
+
+### Non vérifié
+`CloudflareStreamProvider` (dont `getLiveInput` et les champs SRT) est écrit d'après la documentation publique, jamais exécuté contre un vrai compte ; les tests utilisent le faux fournisseur. L'état « en direct » reste déclaré à la main (pas de détection automatique de l'émission).

@@ -10,7 +10,8 @@
 export type AssetState = "processing" | "ready" | "error";
 export interface VideoAsset { uid: string; state: AssetState; hlsUrl: string | null; thumbnailUrl: string | null; durationSec: number | null }
 export interface DirectUpload { uid: string; uploadUrl: string; expiresAt: Date }
-export interface LiveInput { uid: string; rtmpsUrl: string; streamKey: string; whipUrl: string; hlsUrl: string }
+/** Entrée de direct. RTMPS : OBS et la plupart des régies/encodeurs. SRT : régies récentes (ATEM Mini Pro, vMix, encodeurs matériels). WHIP : navigateur. */
+export interface LiveInput { uid: string; rtmpsUrl: string; streamKey: string; whipUrl: string; hlsUrl: string; srtUrl?: string; srtStreamId?: string; srtPassphrase?: string }
 
 export interface VideoProvider {
   readonly name: string;
@@ -20,6 +21,8 @@ export interface VideoProvider {
   deleteAsset(uid: string): Promise<void>;
   /** Entrée de direct : l'église y envoie sa caméra. La clé d'émission est un secret : réservée à `media.write`, jamais journalisée. */
   createLiveInput(opts: { title: string }): Promise<LiveInput>;
+  /** Relit une entrée existante (adresse et clé d'émission) : la clé n'est jamais conservée chez nous. */
+  getLiveInput(uid: string): Promise<LiveInput>;
   deleteLiveInput(uid: string): Promise<void>;
 }
 
@@ -34,6 +37,7 @@ export const noVideoProvider: VideoProvider = {
   async getAsset() { throw new VideoProviderError("not_configured", "Diffusion vidéo non configurée pour cette église."); },
   async deleteAsset() { throw new VideoProviderError("not_configured", "Diffusion vidéo non configurée pour cette église."); },
   async createLiveInput() { throw new VideoProviderError("not_configured", "Diffusion vidéo non configurée pour cette église."); },
+  async getLiveInput() { throw new VideoProviderError("not_configured", "Diffusion vidéo non configurée pour cette église."); },
   async deleteLiveInput() { throw new VideoProviderError("not_configured", "Diffusion vidéo non configurée pour cette église."); },
 };
 
@@ -53,9 +57,10 @@ export class FakeVideoProvider implements VideoProvider {
   async deleteAsset(uid: string) { this.assets.delete(uid); }
   async createLiveInput(_opts: { title: string }) {
     const uid = `fake-live-${++this.n}`;
-    const i = { uid, rtmpsUrl: "rtmps://live.fake.test:443/live/", streamKey: `cle-${uid}`, whipUrl: `https://live.fake.test/${uid}/whip`, hlsUrl: `https://cdn.fake.test/${uid}/live.m3u8` };
+    const i = { uid, rtmpsUrl: "rtmps://live.fake.test:443/live/", streamKey: `cle-${uid}`, srtUrl: "srt://live.fake.test:778", srtStreamId: uid, srtPassphrase: `pass-${uid}`, whipUrl: `https://live.fake.test/${uid}/whip`, hlsUrl: `https://cdn.fake.test/${uid}/live.m3u8` };
     this.inputs.set(uid, i); return i;
   }
+  async getLiveInput(uid: string) { const i = this.inputs.get(uid); if (!i) throw new VideoProviderError("not_found", "Entrée de direct introuvable."); return i; }
   async deleteLiveInput(uid: string) { this.inputs.delete(uid); }
 }
 
@@ -67,6 +72,7 @@ type Fetcher = (url: string, init?: { method?: string; headers?: Record<string, 
  * et ne prouvent que la forme des requêtes. À valider avec un compte réel avant toute utilisation.
  * Variables : CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_STREAM_TOKEN (droit « Stream : Edit » uniquement), CLOUDFLARE_STREAM_CUSTOMER_CODE.
  */
+type CfLiveInput = { uid: string; rtmps: { url: string; streamKey: string }; srt?: { url: string; streamId: string; passphrase: string }; webRTC?: { url: string } };
 export class CloudflareStreamProvider implements VideoProvider {
   readonly name = "cloudflare";
   constructor(private cfg: { accountId: string; token: string; customerCode: string }, private fetcher: Fetcher = fetch as unknown as Fetcher) {}
@@ -88,10 +94,14 @@ export class CloudflareStreamProvider implements VideoProvider {
     return { uid: r.uid, state, hlsUrl: state === "ready" ? this.hls(r.uid) : null, thumbnailUrl: r.thumbnail ?? null, durationSec: r.duration && r.duration > 0 ? Math.round(r.duration) : null };
   }
   async deleteAsset(uid: string) { await this.call(`/${encodeURIComponent(uid)}`, "DELETE"); }
-  async createLiveInput(o: { title: string }) {
-    const r = await this.call<{ uid: string; rtmps: { url: string; streamKey: string }; webRTC?: { url: string } }>("/live_inputs", "POST", { meta: { name: o.title.slice(0, 120) }, recording: { mode: "automatic" } });
-    return { uid: r.uid, rtmpsUrl: r.rtmps.url, streamKey: r.rtmps.streamKey, whipUrl: r.webRTC?.url ?? "", hlsUrl: `https://customer-${this.cfg.customerCode}.cloudflarestream.com/${r.uid}/manifest/video.m3u8` };
+  private liveInput(r: CfLiveInput): LiveInput {
+    return { uid: r.uid, rtmpsUrl: r.rtmps.url, streamKey: r.rtmps.streamKey, whipUrl: r.webRTC?.url ?? "", hlsUrl: `https://customer-${this.cfg.customerCode}.cloudflarestream.com/${r.uid}/manifest/video.m3u8`,
+      ...(r.srt ? { srtUrl: r.srt.url, srtStreamId: r.srt.streamId, srtPassphrase: r.srt.passphrase } : {}) };
   }
+  async createLiveInput(o: { title: string }) {
+    return this.liveInput(await this.call<CfLiveInput>("/live_inputs", "POST", { meta: { name: o.title.slice(0, 120) }, recording: { mode: "automatic" } }));
+  }
+  async getLiveInput(uid: string) { return this.liveInput(await this.call<CfLiveInput>(`/live_inputs/${encodeURIComponent(uid)}`)); }
   async deleteLiveInput(uid: string) { await this.call(`/live_inputs/${encodeURIComponent(uid)}`, "DELETE"); }
 }
 

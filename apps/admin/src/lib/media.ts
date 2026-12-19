@@ -1,15 +1,23 @@
 import { z } from "zod";
 import { withChurch } from "./db";
+import { isYoutubeHost, youtubeId, youtubeUrl } from "./youtube";
 import { AuthError, requirePermission, type SessionInfo } from "./auth";
 
 const httpsUrl = z.string().trim().max(2000).regex(/^https:\/\/[^\s]+$/, "Adresse https obligatoire.");
+/** Lien YouTube → adresse canonique (identifiant validé) ; un lien d'un autre site reste inchangé. */
+const playUrl = httpsUrl.transform((u, ctx) => {
+  if (!isYoutubeHost(u)) return u;
+  const id = youtubeId(u);
+  if (!id) { ctx.addIssue({ code: "custom", message: "Lien YouTube non reconnu (collez l'adresse de la vidéo ou du direct)." }); return z.NEVER; }
+  return youtubeUrl(id);
+});
 const Fields = {
   kind: z.enum(["live", "radio", "teaching"]),
   mediaType: z.enum(["video", "audio"]),
   title: z.string().trim().min(1).max(200),
   description: z.string().max(5000),
   speaker: z.string().trim().max(200),
-  playbackUrl: httpsUrl,
+  playbackUrl: playUrl,
   thumbnailUrl: httpsUrl.nullable(),
   rights: z.string().trim().min(1, "Les droits d'usage sont obligatoires.").max(500),
   liveStatus: z.enum(["scheduled", "live", "ended"]),
@@ -27,7 +35,7 @@ const Patch = z.object({
 }).partial().strict();   // le type (kind) ne change pas après création
 
 const bad = (m = "Requête invalide.") => new AuthError(400, m);
-const cols = `id, kind, media_type AS "mediaType", title, description, speaker, playback_url AS "playbackUrl", thumbnail_url AS "thumbnailUrl",
+const cols = `id, kind, CASE WHEN playback_url ~ '^https://www\\.youtube\\.com/watch\\?v=' THEN 'youtube' ELSE 'hls' END AS provider, media_type AS "mediaType", title, description, speaker, playback_url AS "playbackUrl", thumbnail_url AS "thumbnailUrl",
   rights, live_status AS "liveStatus", scheduled_at AS "scheduledAt", status, published_at AS "publishedAt", created_at AS "createdAt"`;
 
 /** Membres : médias publiés. media.write + all : tout. Les directs en cours d'abord. */

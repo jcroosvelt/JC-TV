@@ -43,6 +43,7 @@ dependencies:
   just_audio: ^0.10.6
   just_audio_background: ^0.0.1-beta.17
   image_picker: ^1.2.4
+  youtube_player_iframe: ^6.0.4
 
 dev_dependencies:
   fake_async: any

@@ -6,6 +6,7 @@ import { PrayersPanel } from "./prayers-panel";
 import { MembersPanel } from "./members-panel";
 import { PrayerComments } from "./prayer-comments";
 import { LiveAudioPanel } from "./live-audio-panel";
+import { LiveVideoPanel } from "./live-video-panel";
 
 type Me = { user: { displayName: string }; role: string; permissions: string[] };
 type Cfg = { name: string; theme: { primary?: string; secondary?: string }; languages: string[]; enabledModules: string[]; registrationOpen?: boolean };
@@ -202,6 +203,7 @@ export default function Dashboard() {
 
       </>}
       {can("media.write") && <div hidden={tab !== "medias"}><LiveAudioPanel api={api} run={run} /></div>}
+      {can("media.write") && tab === "medias" && <LiveVideoPanel api={api} run={run} />}
       {tab === "medias" && <>
       {can("media.write") && <MediaForm onCreate={(b) => run(() => api("/api/media", { method: "POST", body: JSON.stringify(b) }), "Média enregistré.")} />}
       {can("media.write") && <section className="card">
@@ -445,13 +447,13 @@ function MediaForm({ onCreate }: { onCreate: (b: object) => void }) {
       setF(empty);
     }}>
       <h2>Nouveau média</h2>
-      <p className="muted">Collez l'adresse de lecture https (flux HLS ou fichier mp4/mp3). Ne collez jamais de clé de diffusion ici.</p>
+      <p className="muted">Collez soit un lien YouTube (vidéo ou direct YouTube Live, y compris depuis OBS ou une régie qui émet vers YouTube), soit une adresse de lecture https (flux HLS ou fichier mp4/mp3). Ne collez jamais de clé de diffusion ici.</p>
       <label>Type <select style={{ width: "auto" }} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="teaching">Enseignement / replay</option><option value="live">Direct</option><option value="radio">Radio</option></select></label>{" "}
       <label>Format <select style={{ width: "auto" }} value={f.mediaType} onChange={(e) => setF({ ...f, mediaType: e.target.value })}><option value="video">Vidéo</option><option value="audio">Audio</option></select></label>
       <input placeholder="Titre" value={f.title} maxLength={200} onChange={(e) => setF({ ...f, title: e.target.value })} required aria-label="Titre du média" />
       <input placeholder="Orateur" value={f.speaker} maxLength={200} onChange={(e) => setF({ ...f, speaker: e.target.value })} aria-label="Orateur" />
       <textarea style={{ minHeight: 60 }} placeholder="Description" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} aria-label="Description du média" />
-      <input type="url" pattern="https://.*" placeholder="Adresse de lecture (https://…)" value={f.playbackUrl} onChange={(e) => setF({ ...f, playbackUrl: e.target.value })} required aria-label="Adresse de lecture" />
+      <input type="url" pattern="https://.*" placeholder="Lien YouTube ou adresse de lecture (https://…)" value={f.playbackUrl} onChange={(e) => setF({ ...f, playbackUrl: e.target.value })} required aria-label="Adresse de lecture" />
       <input placeholder="Droits d'usage (obligatoire : propriété, licence, autorisation)" value={f.rights} maxLength={500} onChange={(e) => setF({ ...f, rights: e.target.value })} required aria-label="Droits d'usage" />
       {f.kind === "live" && <label>Début prévu <input style={{ width: "auto" }} type="datetime-local" value={f.scheduledAt} onChange={(e) => setF({ ...f, scheduledAt: e.target.value })} /></label>}
       <p><button className="btn" type="submit">Enregistrer en brouillon</button></p>
