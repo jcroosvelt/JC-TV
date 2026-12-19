@@ -13,7 +13,7 @@ const ProfilePatch = z.object({ displayName: z.string().trim().min(1).max(120), 
 
 export async function getProfile(a: SessionInfo) {
   return withChurch(a.churchId, async (tx) => (await tx.query(
-    `SELECT id, email, display_name AS "displayName", locale, (SELECT pseudo FROM memberships WHERE user_id = $1 AND church_id = $2) AS pseudo FROM users WHERE id = $1`, [a.userId, a.churchId])).rows[0]);
+    `SELECT id, email, display_name AS "displayName", locale, (SELECT pseudo FROM memberships WHERE user_id = $1 AND church_id = $2) AS pseudo, (SELECT avatar FROM memberships WHERE user_id = $1 AND church_id = $2) AS avatar FROM users WHERE id = $1`, [a.userId, a.churchId])).rows[0]);
 }
 
 export async function updateProfile(a: SessionInfo, raw: unknown) {
@@ -29,6 +29,31 @@ export async function updateProfile(a: SessionInfo, raw: unknown) {
     }
     await audit(tx, a, "profile.update", "user", a.userId);
     return { ...r, pseudo: p.data.pseudo === undefined ? (await tx.query("SELECT pseudo FROM memberships WHERE user_id = $1 AND church_id = $2", [a.userId, a.churchId])).rows[0]?.pseudo ?? null : p.data.pseudo || null };
+  });
+}
+
+const AVATAR_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
+const MAGIC: Record<string, (b: Buffer) => boolean> = {
+  jpeg: (b) => b[0] === 0xff && b[1] === 0xd8,
+  png: (b) => b.subarray(0, 4).toString("hex") === "89504e47",
+  webp: (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP",
+};
+
+/** Photo de profil : data-URL d'une petite image (≤ 150 Ko), signature du fichier vérifiée. `null` la supprime. */
+export async function setAvatar(a: SessionInfo, raw: unknown) {
+  const p = z.object({ image: z.string().max(200_000).nullable() }).strict().safeParse(raw);
+  if (!p.success) throw bad("Image trop lourde (150 Ko maximum).");
+  let value: string | null = null;
+  if (p.data.image !== null) {
+    const m = AVATAR_RE.exec(p.data.image);
+    const bytes = m ? Buffer.from(m[2]!, "base64") : null;
+    if (!m || !bytes || bytes.length > 150_000 || !MAGIC[m[1]!]!(bytes)) throw bad("Image invalide : JPEG, PNG ou WebP, 150 Ko maximum.");
+    value = p.data.image;
+  }
+  return withChurch(a.churchId, async (tx) => {
+    await tx.query("UPDATE memberships SET avatar = $3 WHERE user_id = $1 AND church_id = $2", [a.userId, a.churchId, value]);
+    await audit(tx, a, value ? "profile.avatar_set" : "profile.avatar_clear", "user", a.userId);
+    return { avatar: value };
   });
 }
 

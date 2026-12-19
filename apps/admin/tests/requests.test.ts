@@ -4,7 +4,7 @@ import { migrate } from "../../../database/migrate.mjs";
 import { setPool } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { login, validateSession, type SessionInfo } from "@/lib/auth";
-import { changePassword, exportMyData, getProfile, listDeletionRequests, listSessions, myDeletionRequest, processDeletion, requestDeletion, revokeSession, updateProfile } from "@/lib/profile";
+import { changePassword, exportMyData, getProfile, listDeletionRequests, listSessions, myDeletionRequest, processDeletion, requestDeletion, revokeSession, setAvatar, updateProfile } from "@/lib/profile";
 import { addPrayerComment, deletePrayerComment, listPrayerComments, setPrayerSupport } from "@/lib/requests";
 import { cancelMyPastoralRequest, createPastoralRequest, createPrayerRequest, deleteMyPrayerRequest, inbox, myRequests, publicPrayerWall, purgeExpiredRequests, updatePastoralRequestStaff, updatePrayerRequestStaff } from "@/lib/requests";
 import { GET as inboxRoute } from "@/app/api/admin/requests/route";
@@ -136,6 +136,18 @@ describe("intentions de prière", () => {
     expect((await publicPrayerWall(other)).find((w) => w.id === mine.id)?.author).toBe("Marie-Jeanne");
     await updateProfile(member, { pseudo: "" });
     expect((await getProfile(member)).pseudo).toBeNull();
+  });
+  it("photo de profil : image valide enregistrée, signature vérifiée, taille limitée, suppression, isolée par membre", async () => {
+    const jpeg = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
+    await setAvatar(member, { image: jpeg });
+    expect((await getProfile(member)).avatar).toBe(jpeg);
+    expect((await getProfile(other)).avatar).toBeNull();
+    await expect(setAvatar(member, { image: "data:image/png;base64," + Buffer.from("pas une image").toString("base64") })).rejects.toMatchObject({ status: 400 });
+    await expect(setAvatar(member, { image: "data:text/html;base64,PHNjcmlwdD4=" })).rejects.toMatchObject({ status: 400 });
+    await expect(setAvatar(member, { image: "data:image/jpeg;base64," + Buffer.alloc(160_000, 0xff).toString("base64") })).rejects.toMatchObject({ status: 400 });
+    expect((await getProfile(member)).avatar).toBe(jpeg);        // refus : l'ancienne photo reste
+    await setAvatar(member, { image: null });
+    expect((await getProfile(member)).avatar).toBeNull();
   });
   it("l'auteur peut supprimer sa demande, pas celle d'un autre", async () => {
     await expect(deleteMyPrayerRequest(other, pid)).rejects.toMatchObject({ status: 404 });

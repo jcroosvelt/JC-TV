@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import '../ui/user_avatar.dart' show avatarFromDataUrl, avatarDataUrl;
 import 'api_client.dart';
 import 'church_config.dart';
 import 'radio_player.dart';
@@ -77,6 +79,24 @@ class AppState extends ChangeNotifier {
   Map<String, dynamic>? daily; // {date, reading, prayer} pour le jour affiché
   bool dailyOffline = false;
 
+  /// Photo de profil de l'utilisateur connecté (null = initiale affichée).
+  Uint8List? avatarBytes;
+
+  Future<void> loadAvatar() async {
+    try {
+      final p = await api.call('GET', '/api/me/profile');
+      avatarBytes = avatarFromDataUrl((p as Map)['avatar']);
+      notifyListeners();
+    } catch (_) {/* l'initiale reste affichée */}
+  }
+
+  /// Envoie (ou supprime avec null) la photo de profil. Lève ApiException en cas de refus.
+  Future<void> setAvatar(Uint8List? bytes) async {
+    await api.call('PUT', '/api/me/avatar', {'image': bytes == null ? null : avatarDataUrl(bytes)});
+    avatarBytes = bytes;
+    notifyListeners();
+  }
+
   Future<void> start() async {
     await _loadConfig();
     final t = await store.readToken();
@@ -85,6 +105,7 @@ class AppState extends ChangeNotifier {
       try {
         me = await api.me();
         auth = AuthStatus.signedIn;
+        unawaited(loadAvatar());
       } on ApiException catch (e) {
         if (e.status == 401) {
           await store.clearToken();
@@ -131,6 +152,7 @@ class AppState extends ChangeNotifier {
     me = await api.me();
     auth = AuthStatus.signedIn;
     notifyListeners();
+    unawaited(loadAvatar());
   }
 
   /// Inscription libre d'un fidèle (le serveur ouvre directement une session).
@@ -141,6 +163,7 @@ class AppState extends ChangeNotifier {
     me = await api.me();
     auth = AuthStatus.signedIn;
     notifyListeners();
+    unawaited(loadAvatar());
   }
 
   Future<void> signOut() async {
@@ -150,6 +173,7 @@ class AppState extends ChangeNotifier {
     await store.clearToken();
     api.token = null;
     me = null;
+    avatarBytes = null;
     announcements = [];
     events = [];
     groups = [];

@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart' show OutlinedButton, TextField;
+import 'package:material_ui/material_ui.dart' show Icons, OutlinedButton, TextField;
 import 'package:flutter/widgets.dart' show Size, ListView;
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jc_church_app/ui/user_avatar.dart';
 import 'package:jc_church_app/main.dart';
 import 'helpers.dart';
 
@@ -16,6 +18,30 @@ Future<void> open(WidgetTester t, List<String> modules, {List<Map<String, dynami
 }
 
 void main() {
+  testWidgets('profil : photo de profil choisie dans la galerie, envoyée au serveur, puis supprimable', (t) async {
+    final sent = <Map<String, dynamic>>[];
+    // petit PNG 1×1 valide
+    final png = Uint8List.fromList(const [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 255, 255, 63, 0, 5, 254, 2, 254, 167, 53, 129, 132, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]);
+    final old = avatarPicker;
+    avatarPicker = () async => png;
+    addTearDown(() => avatarPicker = old);
+    await open(t, ['home'], sent: sent);
+    await t.tap(find.text('Profil').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.photo_camera_outlined));
+    await t.pumpAndSettle();
+    expect(find.text('Supprimer la photo'), findsNothing);
+    await t.tap(find.text('Choisir une photo'));
+    await t.pumpAndSettle();
+    expect((sent.last['image'] as String).startsWith('data:image/jpeg;base64,'), isTrue);
+    expect(find.text('Photo de profil enregistrée.'), findsOneWidget);
+    await t.tap(find.byIcon(Icons.photo_camera_outlined));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Supprimer la photo'));
+    await t.pumpAndSettle();
+    expect(sent.last, {'image': null});
+  });
+
   testWidgets('demande de prière : partagée par défaut, mur avec pseudo, texte vide refusé', (t) async {
     final sent = <Map<String, dynamic>>[];
     await open(t, ['home', 'prayer', 'requests'], sent: sent);

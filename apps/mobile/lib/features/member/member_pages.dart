@@ -6,6 +6,7 @@ import '../shop/shop_pages.dart';
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
+import '../../ui/user_avatar.dart';
 
 /// Exécute un appel ; renvoie null si OK, sinon le message à afficher. Une session expirée (401) déconnecte.
 Future<String?> guarded(BuildContext context, Future<dynamic> Function() call) async {
@@ -502,6 +503,33 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
+  Future<void> _photoMenu() async {
+    final s = context.read<AppState>();
+    final t = Strings(s.lang);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: Text(t('choosePhoto')), onTap: () => Navigator.of(c).pop('pick')),
+          if (s.avatarBytes != null) ListTile(leading: const Icon(Icons.delete_outline), title: Text(t('removePhoto')), onTap: () => Navigator.of(c).pop('remove')),
+        ]),
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (action == 'remove') {
+      await _run(() => s.setAvatar(null), t('photoRemoved'));
+      return;
+    }
+    final bytes = await avatarPicker();
+    if (bytes == null || !mounted) return;
+    if (bytes.length > avatarMaxBytes) {
+      setState(() { _err = t('photoTooBig'); _msg = null; });
+      return;
+    }
+    await _run(() => s.setAvatar(bytes), t('photoSaved'));
+  }
+
   Future<void> _run(Future<dynamic> Function() call, String ok) async {
     final err = await guarded(context, call);
     if (!mounted) return;
@@ -562,7 +590,20 @@ class _ProfilePageState extends State<ProfilePage> {
           gradient: LinearGradient(colors: [cs.primary, Color.lerp(cs.primary, cs.tertiary, .55) ?? cs.primary], begin: Alignment.topLeft, end: Alignment.bottomRight),
         ),
         child: Row(children: [
-          CircleAvatar(radius: 30, backgroundColor: Colors.white.withValues(alpha: .22), child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700))),
+          GestureDetector(
+            onTap: _photoMenu,
+            child: Stack(children: [
+              UserAvatar(bytes: s.avatarBytes, initials: initials, radius: 34, background: Colors.white.withValues(alpha: .22)),
+              Positioned(
+                right: 0, bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: cs.primary, width: 1.5)),
+                  child: Icon(Icons.photo_camera_outlined, size: 14, color: cs.primary),
+                ),
+              ),
+            ]),
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

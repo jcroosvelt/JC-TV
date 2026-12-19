@@ -5,6 +5,7 @@ import '../../ui/offline_notice.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../../ui/palette.dart';
+import '../../ui/user_avatar.dart';
 import '../bible/bible_page.dart';
 import '../daily/prayer_page.dart';
 import '../member/member_pages.dart';
@@ -147,17 +148,11 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                CircleAvatar(
+                UserAvatar(
+                  bytes: s.avatarBytes,
+                  background: p.primary,
                   radius: 22,
-                  backgroundColor: p.primary,
-                  child: Text(
-                    first.isEmpty ? '·' : first.characters.first.toUpperCase(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 18,
-                    ),
-                  ),
+                  initials: first.isEmpty ? '·' : first.characters.first.toUpperCase(),
                 ),
               ],
             ),
