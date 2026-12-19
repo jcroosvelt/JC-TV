@@ -5,7 +5,7 @@ import { setPool } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { login, validateSession, type SessionInfo } from "@/lib/auth";
 import { changePassword, exportMyData, getProfile, listDeletionRequests, listSessions, myDeletionRequest, processDeletion, requestDeletion, revokeSession, setAvatar, updateProfile } from "@/lib/profile";
-import { addPrayerComment, deletePrayerComment, listPrayerComments, setPrayerSupport } from "@/lib/requests";
+import { addPrayerComment, deletePrayerComment, listPrayerComments, memberAvatar, setPrayerSupport } from "@/lib/requests";
 import { cancelMyPastoralRequest, createPastoralRequest, createPrayerRequest, deleteMyPrayerRequest, inbox, myRequests, publicPrayerWall, purgeExpiredRequests, updatePastoralRequestStaff, updatePrayerRequestStaff } from "@/lib/requests";
 import { GET as inboxRoute } from "@/app/api/admin/requests/route";
 import { POST as prayerRoute } from "@/app/api/prayer-requests/route";
@@ -93,7 +93,7 @@ describe("intentions de prière", () => {
     expect(shared.moderation).toBe("approved");
     const wall = await publicPrayerWall(member);
     expect(wall.length).toBe(1); expect(wall[0]).toMatchObject({ body: "Pour la paix du quartier.", mine: false, supportCount: 0, supported: false, commentCount: 0 });
-    expect(Object.keys(wall[0]).sort()).toEqual(["author", "body", "category", "commentCount", "createdAt", "id", "mine", "supportCount", "supported"]);
+    expect(Object.keys(wall[0]).sort()).toEqual(["author", "authorId", "body", "category", "commentCount", "createdAt", "hasAvatar", "id", "mine", "supportCount", "supported"]);
     expect(wall[0].author).toBe("autre@a.test");   // pas de pseudo : premier mot du nom affiché
     const c = (await owner.query("SELECT granted FROM consent_records WHERE subject_id=$1", [shared.id])).rows;
     expect(c).toEqual([{ granted: true }]);
@@ -146,8 +146,16 @@ describe("intentions de prière", () => {
     await expect(setAvatar(member, { image: "data:text/html;base64,PHNjcmlwdD4=" })).rejects.toMatchObject({ status: 400 });
     await expect(setAvatar(member, { image: "data:image/jpeg;base64," + Buffer.alloc(160_000, 0xff).toString("base64") })).rejects.toMatchObject({ status: 400 });
     expect((await getProfile(member)).avatar).toBe(jpeg);        // refus : l'ancienne photo reste
+    const shared = await createPrayerRequest(member, { body: "Avec photo.", category: "general" });
+    const w = (await publicPrayerWall(other)).find((x) => x.id === shared.id)!;
+    expect(w.hasAvatar).toBe(true);
+    const img = await memberAvatar(other, w.authorId);
+    expect(img?.type).toBe("image/jpeg"); expect(img?.bytes[0]).toBe(0xff);
     await setAvatar(member, { image: null });
     expect((await getProfile(member)).avatar).toBeNull();
+    expect((await publicPrayerWall(other)).find((x) => x.id === shared.id)!.hasAvatar).toBe(false);
+    expect(await memberAvatar(other, w.authorId)).toBeNull();
+    expect(await memberAvatar(other, "pas-un-uuid")).toBeNull();
   });
   it("l'auteur peut supprimer sa demande, pas celle d'un autre", async () => {
     await expect(deleteMyPrayerRequest(other, pid)).rejects.toMatchObject({ status: 404 });

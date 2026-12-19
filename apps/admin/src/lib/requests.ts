@@ -34,7 +34,7 @@ export async function createPrayerRequest(a: SessionInfo, raw: unknown) {
 /** Mur de prière : visible par tous les membres connectés (publication immédiate ; le personnel peut retirer une intention). */
 export async function publicPrayerWall(a: SessionInfo) {
   return withChurch(a.churchId, async (tx) => (await tx.query(
-    `SELECT p.id, p.body, p.category, p.created_at AS "createdAt", ${authorName("p.user_id")} AS author, (p.user_id = $1) AS mine,
+    `SELECT p.id, p.body, p.category, p.created_at AS "createdAt", ${authorName("p.user_id")} AS author, p.user_id AS "authorId", ${hasAvatar("p.user_id")} AS "hasAvatar", (p.user_id = $1) AS mine,
             (SELECT count(*)::int FROM prayer_support s WHERE s.request_id = p.id) AS "supportCount",
             EXISTS (SELECT 1 FROM prayer_support s WHERE s.request_id = p.id AND s.user_id = $1) AS supported,
             (SELECT count(*)::int FROM prayer_comments c WHERE c.request_id = p.id) AS "commentCount"
@@ -45,6 +45,17 @@ export async function publicPrayerWall(a: SessionInfo) {
 /** Nom montré aux autres : pseudo de l'église, sinon prénom (premier mot du nom affiché). */
 const authorName = (col: string) =>
   `COALESCE((SELECT m.pseudo FROM memberships m WHERE m.user_id = ${col} AND m.church_id = app_current_church()), (SELECT split_part(u.display_name, ' ', 1) FROM users u WHERE u.id = ${col}))`;
+
+const hasAvatar = (col: string) => `EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = ${col} AND m.church_id = app_current_church() AND m.avatar IS NOT NULL)`;
+
+/** Photo d'un membre de la même église (isolation par church_id), sous forme d'octets ; null si absente. */
+export async function memberAvatar(a: SessionInfo, userId: string): Promise<{ type: string; bytes: Buffer } | null> {
+  if (!uuid.safeParse(userId).success) return null;
+  const v: string | undefined = await withChurch(a.churchId, async (tx) =>
+    (await tx.query("SELECT avatar FROM memberships WHERE user_id = $1 AND church_id = $2", [userId, a.churchId])).rows[0]?.avatar);
+  const m = v ? /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(v) : null;
+  return m ? { type: m[1]!, bytes: Buffer.from(m[2]!, "base64") } : null;
+}
 
 async function visibleRequest(tx: Tx, id: string) {
   if (!uuid.safeParse(id).success) throw new AuthError(404, "Intention introuvable.");
@@ -68,7 +79,7 @@ export async function listPrayerComments(a: SessionInfo, id: string) {
   return withChurch(a.churchId, async (tx) => {
     await visibleRequest(tx, id);
     return (await tx.query(
-      `SELECT c.id, c.body, c.created_at AS "createdAt", ${authorName("c.user_id")} AS author, (c.user_id = $2) AS mine
+      `SELECT c.id, c.body, c.created_at AS "createdAt", ${authorName("c.user_id")} AS author, c.user_id AS "authorId", ${hasAvatar("c.user_id")} AS "hasAvatar", (c.user_id = $2) AS mine
          FROM prayer_comments c WHERE c.request_id = $1 ORDER BY c.created_at LIMIT 300`, [id, a.userId])).rows;
   });
 }

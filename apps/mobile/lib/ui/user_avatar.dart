@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import '../core/app_state.dart';
 
 /// Pastille de profil : photo si elle existe, sinon l'initiale (ou les initiales).
 class UserAvatar extends StatelessWidget {
@@ -42,5 +44,30 @@ Uint8List? avatarFromDataUrl(Object? v) {
     return base64Decode(v.substring(i + 7));
   } catch (_) {
     return null;
+  }
+}
+
+/// Photo d'un autre membre (mur de prière) : téléchargée avec la session, initiale tant qu'elle manque ou si elle est absente.
+class MemberAvatar extends StatelessWidget {
+  final Map<String, dynamic> item;
+  final String name;
+  final double radius;
+  final Color background, foreground;
+  const MemberAvatar({super.key, required this.item, required this.name, required this.radius, required this.background, required this.foreground});
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<AppState>().api;
+    final id = item['authorId'];
+    final has = item['hasAvatar'] == true && id is String;
+    final initial = name.trim().isEmpty ? '·' : name.trim().characters.first.toUpperCase();
+    final text = Text(initial, style: TextStyle(color: foreground, fontWeight: FontWeight.w700, fontSize: radius * .8));
+    if (!has) return CircleAvatar(radius: radius, backgroundColor: background, child: text);
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: background,
+      backgroundImage: NetworkImage(Uri.parse(api.baseUrl).resolve('/api/members/$id/avatar').toString(), headers: {'authorization': 'Bearer ${api.token}'}),
+      onBackgroundImageError: (_, _) {},
+      child: text,
+    );
   }
 }

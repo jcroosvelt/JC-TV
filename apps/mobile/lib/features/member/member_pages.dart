@@ -165,8 +165,6 @@ class _PrayerRequestPageState extends State<PrayerRequestPage> {
   }
 }
 
-String _initial(String n) => n.isEmpty ? '?' : n.characters.first.toUpperCase();
-
 class _WallCard extends StatelessWidget {
   const _WallCard({required this.item, required this.onSupport, required this.onComments});
   final Map<String, dynamic> item;
@@ -185,7 +183,7 @@ class _WallCard extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            CircleAvatar(radius: 18, backgroundColor: th.colorScheme.primaryContainer, child: Text(_initial(author), style: TextStyle(color: th.colorScheme.onPrimaryContainer, fontWeight: FontWeight.w700))),
+            MemberAvatar(item: item, name: author, radius: 18, background: th.colorScheme.primaryContainer, foreground: th.colorScheme.onPrimaryContainer),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(author, style: th.textTheme.titleSmall),
@@ -294,7 +292,7 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              CircleAvatar(radius: 14, backgroundColor: th.colorScheme.secondaryContainer, child: Text(_initial((c['author'] as String?) ?? ''), style: const TextStyle(fontSize: 12))),
+                              MemberAvatar(item: c, name: (c['author'] as String?) ?? '', radius: 14, background: th.colorScheme.secondaryContainer, foreground: th.colorScheme.onSecondaryContainer),
                               const SizedBox(width: 10),
                               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text((c['author'] as String?) ?? '', style: th.textTheme.labelLarge),
