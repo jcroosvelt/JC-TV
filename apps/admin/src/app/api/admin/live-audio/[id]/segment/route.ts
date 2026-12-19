@@ -11,11 +11,11 @@ export async function POST(req: Request, ctx: Ctx) {
   return handle(async (r) => {
     assertSameOriginBinary(r);
     const a = requirePermission((await session(r)).s, "media.write");
-    if (!rateLimit(`live-audio-seg:${a.churchId}`, 40, 60_000).ok) throw new AuthError(429, "Trop de segments envoyés.");
+    if (!rateLimit(`live-audio-seg:${a.churchId}`, 400, 60_000).ok) throw new AuthError(429, "Trop de segments envoyés.");
     const q = new URL(r.url).searchParams;
     const len = Number(r.headers.get("content-length") ?? "0");
     if (len > MAX_SEGMENT_BYTES) throw new AuthError(400, "Segment trop gros.");
     const bytes = Buffer.from(await r.arrayBuffer());
-    return NextResponse.json(await addSegment(a, id, Number(q.get("seq")), Number(q.get("ms")), bytes));
+    return NextResponse.json(await addSegment(a, id, Number(q.get("seq")), Number(q.get("ms")), bytes, q.get("disc") === "1"));
   })(req);
 }

@@ -27,3 +27,6 @@ Le personnel (permission `requests.read`) voit les commentaires de chaque intent
 
 ## Audio en direct : correctif de lecture
 Encodeur continu, découpe aux trames (6,000 s exact), annonce du direct après 3 morceaux. Test mis à jour.
+
+## Audio : musique envoyée d'avance (liste de lecture)
+Fichiers MP3 découpés aux trames et envoyés avant diffusion, publiés d'un bloc (HLS VOD), expiration et effacement automatiques. Migration 0020, route `POST /api/admin/live-audio/{id}/ready`, `lib/mp3-frames.ts`. Tests ajoutés.

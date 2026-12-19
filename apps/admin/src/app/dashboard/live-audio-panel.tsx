@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { splitMp3 } from "@/lib/mp3-frames";
 
-type Live = { id: string; mediaId: string; startedAt: string; lastSeq: number | null; lastSegmentAt: string | null } | null;
+type Live = { id: string; mediaId: string; mode: "live" | "playlist"; startedAt: string; readyAt: string | null; expiresAt: string | null; lastSeq: number | null; lastSegmentAt: string | null } | null;
 type Api = <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
 type Job = { seq: number; ms: number; body: Blob };
 
@@ -34,6 +35,8 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
   const [source, setSource] = useState<"mic" | "files">("mic");
   const [files, setFiles] = useState<File[]>([]);
   const [now, setNow] = useState("");
+  const [upload, setUpload] = useState<{ done: number; total: number; name: string } | null>(null);
+  const cancelUpload = useRef(false);
   const [level, setLevel] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [sent, setSent] = useState(0);
@@ -57,8 +60,57 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
   }, []);
   useEffect(() => { if (typeof navigator !== "undefined" && navigator.mediaDevices) void listDevices(); }, [listDevices]);
 
+  /**
+   * Musique : le navigateur découpe les MP3 aux limites de trames et les envoie d'avance (bien plus vite que la durée du morceau),
+   * le serveur les publie d'un bloc. Lecture fluide, indépendante de cet ordinateur ; tout est effacé à la fin.
+   * Renvoie false si un fichier n'est pas un MP3 exploitable (on retombe alors sur l'encodage en direct).
+   */
+  async function startPlaylist(): Promise<boolean> {
+    const split = [];
+    for (const f of files) {
+      if (f.size > 40_000_000) { setProblem(`« ${f.name} » dépasse 40 Mo.`); return true; }
+      const sp = splitMp3(new Uint8Array(await f.arrayBuffer()));
+      if (!sp) { setProblem(`« ${f.name} » n'est pas un MP3 standard (MPEG-1 couche 3) : diffusion en direct classique utilisée à la place.`); return false; }
+      split.push({ name: f.name, sp });
+    }
+    const total = split.reduce((a, x) => a + x.sp.segments.length, 0);
+    const bytes = split.reduce((a, x) => a + x.sp.segments.reduce((b, g) => b + g.bytes.length, 0), 0);
+    if (bytes > 60_000_000) { setProblem("Liste trop lourde (60 Mo maximum au total)."); return true; }
+    let id = "";
+    try { id = (await api<{ id: string }>("/api/admin/live-audio", { method: "POST", body: JSON.stringify({ title, mode: "playlist" }) })).id; }
+    catch (e) { setProblem(e instanceof Error ? e.message : "Démarrage impossible."); return true; }
+    cancelUpload.current = false;
+    let seq = 0, cum = 0, done = 0;
+    setUpload({ done: 0, total, name: split[0]?.name ?? "" });
+    try {
+      for (const t of split) for (const [i, g] of t.sp.segments.entries()) {
+        if (cancelUpload.current) throw new Error("annulé");
+        const before = cum; cum += (g.samples * 1000) / t.sp.sampleRate;
+        const ms = Math.round(cum) - Math.round(before);                      // cumul arrondi : aucune dérive entre les morceaux
+        let ok = false;
+        for (let a = 0; a < 6 && !ok; a++) {
+          try {
+            const r = await fetch(`/api/admin/live-audio/${id}/segment?seq=${seq}&ms=${ms}${i === 0 ? "&disc=1" : ""}`, { method: "POST", headers: { "content-type": "audio/mpeg" }, body: g.bytes as BodyInit });
+            if (r.ok) ok = true;
+            else if (r.status >= 400 && r.status < 500 && r.status !== 429) throw new Error((await r.json().catch(() => null))?.error ?? "Refusé par le serveur.");
+            else throw new Error("temporaire");
+          } catch (e) { if (e instanceof Error && e.message !== "temporaire" && !(e instanceof TypeError)) throw e; await new Promise((res) => setTimeout(res, 700 * 2 ** a)); }
+        }
+        if (!ok) throw new Error("Connexion perdue pendant l'envoi.");
+        seq++; done++; setUpload({ done, total, name: t.name });
+      }
+      await api(`/api/admin/live-audio/${id}/ready`, { method: "POST", body: "{}" });
+    } catch (e) {
+      await api(`/api/admin/live-audio/${id}/stop`, { method: "POST", body: "{}" }).catch(() => undefined);
+      if (!(e instanceof Error && e.message === "annulé")) setProblem(e instanceof Error ? e.message : "Envoi impossible.");
+    }
+    setUpload(null); await refresh();
+    return true;
+  }
+
   async function start() {
     setProblem("");
+    if (source === "files" && files.length) { if (await startPlaylist()) return; }
     if (source === "mic" && !navigator.mediaDevices?.getUserMedia) { setProblem("Ce navigateur ne permet pas d'utiliser le micro (HTTPS requis)."); return; }
     let stream: MediaStream | null = null;
     if (source === "files" && files.length === 0) { setProblem("Choisissez au moins un fichier audio."); return; }
@@ -180,7 +232,14 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
   return (
     <section className="card" aria-labelledby="live-audio-title">
       <h2 id="live-audio-title">Diffuser du son en direct</h2>
-      {!capturing && !live && (
+      {upload && (
+        <>
+          <p><strong>Envoi en cours</strong> — {upload.name} · {upload.done}/{upload.total}</p>
+          <progress max={upload.total} value={upload.done} style={{ width: "100%" }} />
+          <div className="actions"><button className="btn btn-ghost" onClick={() => { cancelUpload.current = true; }}>Annuler</button></div>
+        </>
+      )}
+      {!capturing && !live && !upload && (
         <>
           <p className="muted">Votre micro est envoyé directement à la radio de l&apos;application, sans service externe. Gardez cet onglet ouvert pendant toute la diffusion. Délai d&apos;écoute : environ 15 à 25 secondes.</p>
           <label>Titre de la diffusion<input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></label>
@@ -191,12 +250,23 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
             </select>
           </label>
           {source === "files" && (
-            <label>Fichiers audio (lus l&apos;un après l&apos;autre)
-              <input type="file" accept="audio/*" multiple onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
-              {files.length > 0 && <span className="muted">{files.length} fichier(s) : {files.map((f) => f.name).join(", ")}</span>}
+            <label>Fichiers MP3 (envoyés d&apos;avance, lus l&apos;un après l&apos;autre)
+              <input type="file" accept="audio/*" multiple onChange={(e) => { const all = Array.from(e.target.files ?? []); setFiles(all.slice(0, 10)); setProblem(all.length > 10 ? "Dix morceaux au maximum : les 10 premiers ont été gardés." : ""); }} />
             </label>
           )}
-          {source === "files" && <p className="muted">Vous entendez la musique sur cet appareil pendant la diffusion : c&apos;est voulu, sinon le navigateur peut couper le son quand vous quittez la page (baissez le volume si besoin). Ne diffusez que de la musique dont l&apos;église a les droits (œuvres libres, compositions de la chorale, licence). La diffusion s&apos;arrête à la fin de la liste.</p>}
+          {source === "files" && files.length > 0 && (
+            <ol aria-label="Ordre de lecture">
+              {files.map((f, i) => (
+                <li key={`${f.name}-${i}`}>
+                  {f.name} <span className="muted">({(f.size / 1_000_000).toFixed(1)} Mo)</span>{" "}
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={i === 0} aria-label={`Monter ${f.name}`} onClick={() => setFiles((l) => { const c = [...l]; [c[i - 1], c[i]] = [c[i]!, c[i - 1]!]; return c; })}>▲</button>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={i === files.length - 1} aria-label={`Descendre ${f.name}`} onClick={() => setFiles((l) => { const c = [...l]; [c[i + 1], c[i]] = [c[i]!, c[i + 1]!]; return c; })}>▼</button>
+                  <button type="button" className="btn btn-ghost btn-sm" aria-label={`Retirer ${f.name}`} onClick={() => setFiles((l) => l.filter((_, k) => k !== i))}>✕</button>
+                </li>
+              ))}
+            </ol>
+          )}
+          {source === "files" && <p className="muted">Jusqu&apos;à 10 morceaux par diffusion, lus dans l&apos;ordre ci-dessus. Les fichiers sont envoyés au serveur en quelques secondes, puis la musique est publiée et vous pouvez fermer cette page. Les fidèles l&apos;écoutent chacun depuis le début. Tout est effacé à la fin (durée de la musique + 20 minutes) ou quand vous cliquez sur « Retirer ». Format MP3 conseillé (60 Mo maximum au total) ; un autre format passe par la diffusion en direct classique. Ne diffusez que de la musique dont l&apos;église a les droits.</p>}
           {source === "mic" && <label>Micro
             <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
               <option value="">Micro par défaut</option>
@@ -219,7 +289,13 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
           </div>
         </>
       )}
-      {!capturing && live && (
+      {!capturing && !upload && live?.mode === "playlist" && live.readyAt && (
+        <>
+          <p className="alert" role="status"><strong>Musique publiée.</strong> Les fidèles l&apos;écoutent depuis la radio de l&apos;app (chacun depuis le début). Vous pouvez fermer cette page. Elle sera retirée et effacée automatiquement{live.expiresAt ? ` vers ${new Date(live.expiresAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : ""}, ou tout de suite avec le bouton.</p>
+          <div className="actions"><button className="btn btn-danger" onClick={() => void stop()}>Retirer et effacer maintenant</button></div>
+        </>
+      )}
+      {!capturing && !upload && live && !(live.mode === "playlist" && live.readyAt) && (
         <>
           <p className="alert" role="status">Une diffusion est marquée « en cours » mais ce navigateur n&apos;envoie plus de son (onglet fermé ?). Elle se clôture seule après 2 minutes sans son, ou vous pouvez la terminer maintenant.</p>
           <div className="actions"><button className="btn btn-danger" onClick={() => void stop()}>Terminer la diffusion</button></div>

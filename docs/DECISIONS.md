@@ -138,3 +138,5 @@
 **Non vérifié.** Lecture sur un vrai téléphone (ExoPlayer), vrai micro, longue durée.
 
 **Complément ADR-021 (rétention).** Demande du propriétaire : rien ne doit rester une fois la lecture finie. Les segments sont supprimés `GRACE_SECONDS` = 60 s après la fin (nettoyage paresseux + tâche quotidienne). Seules des métadonnées (début/fin, titre) restent, supprimées après 1 jour.
+
+**Complément ADR-021 (musique envoyée d'avance).** Pour la musique, mode « liste de lecture » : découpe côté navigateur aux limites de trames MP3 (aucun réencodage), envoi rapide, publication d'un bloc en HLS VOD, expiration automatique, effacement. Raison : lecture plus fluide que l'encodage temps réel. Refusé : GitHub comme stockage (dépôt public de code, droits d'auteur de la musique, jeton d'écriture à exposer).
