@@ -10,3 +10,8 @@ Le menu s'ouvre sur le côté (bouton ☰, fermeture par ✕, clic hors du menu 
 
 ## Tableau de bord : logo de Saint Jude
 Le logo de l'église (vitrail de saint Jude, même image que dans l'app) remplace la lettre dans le menu, sur les pages de connexion et d'invitation, et dans l'onglet du navigateur.
+
+## App : onglet Lectures et accès rapide
+- Onglet « Lectures » (lecture du jour synchronisée AELF + prière du jour) à la place de « Bible » dans la barre du bas ; la Bible reste accessible par l'accès rapide.
+- Accès rapide : Bible, Prière, Faire un don, Intention de messe (destination présélectionnée), Intentions, Pastorale, Boutique (selon les rubriques activées). Direct et Activités n'y sont plus (déjà dans la barre).
+- Correction : la page « Prière » s'ouvrait sur un écran noir (page sans Scaffold).
