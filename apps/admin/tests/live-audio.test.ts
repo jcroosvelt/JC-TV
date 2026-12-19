@@ -125,6 +125,18 @@ describe("diffusion audio en direct depuis le tableau de bord", () => {
     await expect(stopLiveAudio(admin, sid)).rejects.toMatchObject({ status: 404 });
     expect(await currentLiveAudio(admin)).toBeNull();
   });
+  it("le son est effacé de la base une fois la diffusion terminée (après un court délai pour les auditeurs en retard)", async () => {
+    const r = await startLiveAudio(admin, { title: "Musique" }, "https://egl.test");
+    await owner.query("UPDATE live_audio_sessions SET status='ended', ended_at=now() WHERE status='live'");
+    const k = (await owner.query("SELECT stream_key FROM live_audio_sessions WHERE id=$1", [r.id])).rows[0].stream_key as string;
+    await owner.query("UPDATE live_audio_sessions SET status='live', ended_at=NULL WHERE id=$1", [r.id]);
+    await addSegment(admin, r.id, 0, 6000, mp3(440));
+    await stopLiveAudio(admin, r.id);
+    expect(await segmentFor(A, k, 0)).not.toBeNull();                                      // dans le délai : encore servi
+    await owner.query("UPDATE live_audio_sessions SET ended_at = now() - interval '2 minutes' WHERE id=$1", [r.id]);
+    expect(await playlistFor(A, k)).toBeNull();                                            // passé le délai : plus rien
+    expect((await owner.query("SELECT count(*)::int n FROM live_audio_segments WHERE session_id=$1", [r.id])).rows[0].n).toBe(0);
+  });
   it("diffusion abandonnée (plus de son depuis 2 min) : clôturée automatiquement, une nouvelle peut démarrer", async () => {
     const r = await startLiveAudio(admin, { title: "Deuxième" }, "https://egl.test");
     await owner.query("UPDATE live_audio_sessions SET started_at = now() - interval '5 minutes' WHERE id=$1", [r.id]);

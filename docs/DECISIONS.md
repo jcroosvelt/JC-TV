@@ -136,3 +136,5 @@
 **Décision.** Le navigateur de l'administrateur capte le micro, l'encode en MP3 (segments de ~6 s, lamejs) et les envoie à `/api/admin/live-audio/{id}/segment`. Le serveur les stocke brièvement (table `live_audio_segments`, purgée au-delà de 20 segments) et les republie en HLS « audio seul » (`/api/live-audio/{clé}/index.m3u8`). La diffusion crée une radio publiée ; l'app la joue avec le lecteur radio existant. Fin automatique après 2 min sans son.
 **Limites.** Délai d'écoute ~15-25 s ; adresse publique protégée seulement par une clé secrète dans l'URL ; onglet à garder ouvert ; charge Vercel/Neon et bande passante non mesurées (cache CDN prévu) ; pas de compteur d'auditeurs ; aucune vidéo.
 **Non vérifié.** Lecture sur un vrai téléphone (ExoPlayer), vrai micro, longue durée.
+
+**Complément ADR-021 (rétention).** Demande du propriétaire : rien ne doit rester une fois la lecture finie. Les segments sont supprimés `GRACE_SECONDS` = 60 s après la fin (nettoyage paresseux + tâche quotidienne). Seules des métadonnées (début/fin, titre) restent, supprimées après 1 jour.

@@ -1,3 +1,5 @@
+import { purgeEndedAudio } from "./live-audio";
+import { withChurch } from "./db";
 import { timingSafeEqual } from "node:crypto";
 import { AuthError } from "./auth";
 import { purgeExpiredRequests } from "./requests";
@@ -24,5 +26,6 @@ export async function runJobs(churchId: string) {
     deliveriesPurged: await purgeDeliveries(churchId),
     onlinePaymentsExpired: await expirePendingOnline(churchId),
     aelfReadings: await syncAelfReadings(churchId),
+    liveAudioPurged: await withChurch(churchId, (tx) => purgeEndedAudio(tx)),
   };
 }

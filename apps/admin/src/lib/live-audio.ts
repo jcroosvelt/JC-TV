@@ -9,6 +9,8 @@ export const PLAYLIST_SEGMENTS = 6;
 export const KEEP_SEGMENTS = 20;
 /** Sans nouveau son pendant ce délai, une diffusion est considérée comme abandonnée (navigateur fermé…). */
 export const STALE_SECONDS = 120;
+/** Après la fin d'une diffusion, le son reste ce court délai (auditeurs en retard) puis est effacé de la base. */
+export const GRACE_SECONDS = 60;
 export const MAX_SEGMENT_BYTES = 250_000;
 
 const bad = (m = "Requête invalide.") => new AuthError(400, m);
@@ -36,11 +38,20 @@ export function looksLikeMp3(b: Buffer): boolean {
 
 export type LiveAudioState = { id: string; mediaId: string; startedAt: string; lastSeq: number | null; lastSegmentAt: string | null } | null;
 
+/** Efface le son des diffusions terminées depuis plus de GRACE_SECONDS : rien n'est conservé une fois la lecture finie. */
+export async function purgeEndedAudio(tx: Tx): Promise<number> {
+  const r = await tx.query(
+    `DELETE FROM live_audio_segments g USING live_audio_sessions s
+      WHERE g.session_id = s.id AND s.status = 'ended' AND s.ended_at < now() - make_interval(secs => $1)`, [GRACE_SECONDS]);
+  return r.rowCount ?? 0;
+}
+
 async function endStale(tx: Tx, churchId: string) {
   const r = await tx.query(
     `UPDATE live_audio_sessions SET status = 'ended', ended_at = now()
       WHERE church_id = $1 AND status = 'live' AND COALESCE(last_segment_at, started_at) < now() - make_interval(secs => $2) RETURNING id, media_id`, [churchId, STALE_SECONDS]);
   for (const s of r.rows) await tx.query("UPDATE media_items SET status = 'draft', updated_at = now() WHERE id = $1", [s.media_id]);
+  await purgeEndedAudio(tx);
 }
 
 export async function currentLiveAudio(actor: SessionInfo): Promise<LiveAudioState> {
@@ -111,6 +122,7 @@ const KEY = /^[A-Za-z0-9_-]{20,64}$/;
 export async function playlistFor(churchId: string, key: string): Promise<{ text: string; ended: boolean } | null> {
   if (!KEY.test(key)) return null;
   return withChurch(churchId, async (tx) => {
+    await purgeEndedAudio(tx);
     const s = (await tx.query("SELECT id, status FROM live_audio_sessions WHERE stream_key = $1", [key])).rows[0];
     if (!s) return null;
     const segs = (await tx.query("SELECT seq, duration_ms FROM live_audio_segments WHERE session_id = $1 ORDER BY seq DESC LIMIT $2", [s.id, PLAYLIST_SEGMENTS])).rows.reverse();
@@ -127,6 +139,7 @@ export async function playlistFor(churchId: string, key: string): Promise<{ text
 export async function segmentFor(churchId: string, key: string, seq: number): Promise<Buffer | null> {
   if (!KEY.test(key) || !Number.isSafeInteger(seq) || seq < 0) return null;
   return withChurch(churchId, async (tx) => {
+    await purgeEndedAudio(tx);
     const r = (await tx.query(
       `SELECT g.data, g.start_ms FROM live_audio_segments g JOIN live_audio_sessions s ON s.id = g.session_id WHERE s.stream_key = $1 AND g.seq = $2`, [key, seq])).rows[0];
     return r ? Buffer.concat([id3Timestamp(Number(r.start_ms)), r.data as Buffer]) : null;
