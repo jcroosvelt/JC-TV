@@ -11,6 +11,8 @@ export const KEEP_SEGMENTS = 20;
 export const STALE_SECONDS = 120;
 /** Après la fin d'une diffusion, le son reste ce court délai (auditeurs en retard) puis est effacé de la base. */
 export const GRACE_SECONDS = 60;
+/** Le direct n'est annoncé aux auditeurs qu'une fois ce nombre de morceaux disponibles : le lecteur a ainsi une réserve et ne saccade pas. */
+export const MIN_START_SEGMENTS = 3;
 export const MAX_SEGMENT_BYTES = 250_000;
 
 const bad = (m = "Requête invalide.") => new AuthError(400, m);
@@ -78,7 +80,7 @@ export async function startLiveAudio(actor: SessionInfo, raw: unknown, origin: s
     const url = `${origin}/api/live-audio/${key}/index.m3u8`;
     const media = (await tx.query(
       `INSERT INTO media_items(church_id,kind,media_type,title,description,rights,playback_url,status,published_at,created_by)
-       VALUES ($1,'radio','audio',$2,'Diffusion en direct depuis le tableau de bord.',$3,$4,'published',now(),$5) RETURNING id`,
+       VALUES ($1,'radio','audio',$2,'Diffusion en direct depuis le tableau de bord.',$3,$4,'draft',NULL,$5) RETURNING id`,
       [actor.churchId, p.data.title, "Diffusion en direct de l'église (voix et sons dont l'église détient les droits)", url, actor.userId])).rows[0];
     const s = (await tx.query("INSERT INTO live_audio_sessions(church_id,media_id,stream_key,started_by) VALUES ($1,$2,$3,$4) RETURNING id", [actor.churchId, media.id, key, actor.userId])).rows[0];
     await audit(tx, actor, "live_audio.start", s.id);
@@ -101,6 +103,7 @@ export async function addSegment(actor: SessionInfo, sessionId: string, seq: num
       [actor.churchId, sessionId, seq, last ? Number(last.end_ms) : 0, Math.round(durationMs), bytes]);
     await tx.query("DELETE FROM live_audio_segments WHERE session_id = $1 AND seq < $2", [sessionId, seq - KEEP_SEGMENTS]);
     await tx.query("UPDATE live_audio_sessions SET last_segment_at = now() WHERE id = $1", [sessionId]);
+    if (seq === MIN_START_SEGMENTS - 1) await tx.query("UPDATE media_items SET status = 'published', published_at = now(), updated_at = now() WHERE id = (SELECT media_id FROM live_audio_sessions WHERE id = $1)", [sessionId]);
     return { seq, duplicate: false };
   });
 }
@@ -127,6 +130,7 @@ export async function playlistFor(churchId: string, key: string): Promise<{ text
     if (!s) return null;
     const segs = (await tx.query("SELECT seq, duration_ms FROM live_audio_segments WHERE session_id = $1 ORDER BY seq DESC LIMIT $2", [s.id, PLAYLIST_SEGMENTS])).rows.reverse();
     if (segs.length === 0) return null;
+    if (s.status === "live" && Number(segs[segs.length - 1]!.seq) < MIN_START_SEGMENTS - 1) return null;     // réserve de départ pas encore constituée
     const target = Math.ceil(Math.max(...segs.map((x) => Number(x.duration_ms))) / 1000);
     const ended = s.status === "ended";
     const lines = ["#EXTM3U", "#EXT-X-VERSION:3", `#EXT-X-TARGETDURATION:${target}`, `#EXT-X-MEDIA-SEQUENCE:${Number(segs[0]!.seq)}`];

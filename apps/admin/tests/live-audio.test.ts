@@ -68,7 +68,7 @@ describe("diffusion audio en direct depuis le tableau de bord", () => {
     const r = await startLiveAudio(admin, { title: "Chapelet en direct" }, "https://egl.test");
     sid = r.id; key = await keyOf();
     const m = (await owner.query("SELECT kind, media_type, status, playback_url FROM media_items WHERE id=$1", [r.mediaId])).rows[0];
-    expect(m).toMatchObject({ kind: "radio", media_type: "audio", status: "published", playback_url: `https://egl.test/api/live-audio/${key}/index.m3u8` });
+    expect(m).toMatchObject({ kind: "radio", media_type: "audio", status: "draft", playback_url: `https://egl.test/api/live-audio/${key}/index.m3u8` });
     expect(key.length).toBeGreaterThanOrEqual(30);
     await expect(startLiveAudio(admin, { title: "Autre" }, "https://egl.test")).rejects.toMatchObject({ status: 409 });
     expect((await currentLiveAudio(admin))?.id).toBe(sid);
@@ -84,10 +84,13 @@ describe("diffusion audio en direct depuis le tableau de bord", () => {
     expect(await addSegment(admin, sid, 0, 6000, s0)).toMatchObject({ duplicate: false });
     expect(await addSegment(admin, sid, 0, 6000, s0)).toMatchObject({ duplicate: true });
     expect(await addSegment(admin, sid, 1, 6000, s1)).toMatchObject({ duplicate: false });
+    expect(await playlistFor(A, key)).toBeNull();                                                              // réserve de départ (3 morceaux) pas encore faite
+    expect((await owner.query("SELECT status FROM media_items WHERE kind='radio'")).rows[0].status).toBe("draft");
     await expect(addSegment(admin, sid, 5, 6000, s1)).rejects.toMatchObject({ status: 409 });                    // trou dans la séquence
   });
   it("liste de lecture HLS et horodatage ID3 ; lisible par ffprobe (lecteur HLS de référence)", async () => {
     await addSegment(admin, sid, 2, 6000, mp3(659));
+    expect((await owner.query("SELECT status FROM media_items WHERE kind='radio'")).rows[0].status).toBe("published");   // annoncée aux fidèles dès 3 morceaux
     const p = (await playlistFor(A, key))!;
     expect(p.text).toContain("#EXT-X-TARGETDURATION:6"); expect(p.text).toContain("#EXT-X-MEDIA-SEQUENCE:0");
     expect(p.text.match(/#EXTINF:6\.000,/g)).toHaveLength(3); expect(p.text).not.toContain("ENDLIST");

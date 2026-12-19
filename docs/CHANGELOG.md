@@ -24,3 +24,6 @@ Le panneau peut diffuser une liste de fichiers audio (musique) au lieu du micro 
 
 ## Lot 20 : modération des commentaires du mur de prière
 Le personnel (permission `requests.read`) voit les commentaires de chaque intention partagée, y compris retirée du mur, et peut les supprimer depuis « Demandes pastorales ». Route `GET /api/admin/requests/{id}/comments`. Section « Protection contre les abus » ajoutée à DEPLOYMENT.md.
+
+## Audio en direct : correctif de lecture
+Encodeur continu, découpe aux trames (6,000 s exact), annonce du direct après 3 morceaux. Test mis à jour.

@@ -8,6 +8,15 @@ type Job = { seq: number; ms: number; body: Blob };
 const SEGMENT_SECONDS = 6;
 const MIN_LAST_SEGMENT_SECONDS = 1;
 const KBPS = 64;
+const RATE = 48000;   // 1152 échantillons par trame MP3 = 24 ms exactement : les morceaux ont une durée entière en ms
+
+/** Longueur d'une trame MP3 (MPEG-1 couche III) d'après son en-tête ; 0 si ce n'est pas un en-tête valide. */
+function frameLength(b: Uint8Array, o: number): number {
+  if (o + 4 > b.length || b[o] !== 0xff || (b[o + 1]! & 0xe0) !== 0xe0) return 0;
+  const br = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320][(b[o + 2]! >> 4) & 15] ?? 0;
+  const sr = [44100, 48000, 32000][(b[o + 2]! >> 2) & 3] ?? 0;
+  return br && sr ? Math.floor((144 * br * 1000) / sr) + ((b[o + 2]! >> 1) & 1) : 0;
+}
 
 const fmt = (s: number) => `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
@@ -62,7 +71,7 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
     catch (e) { stream?.getTracks().forEach((t) => t.stop()); setProblem(e instanceof Error ? e.message : "Démarrage impossible."); return; }
 
     const { Mp3Encoder } = await import("@breezystack/lamejs");
-    const ctx = new AudioContext();
+    const ctx = new AudioContext({ sampleRate: RATE });
     const rate = ctx.sampleRate;
     const objectUrls: string[] = [];
     const player = new Audio();
@@ -89,7 +98,26 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
     }
 
     const queue: Job[] = []; let seq = 0, uploading = false, failed = false;
-    let chunks: Int16Array[] = []; let samples = 0;
+    // Un SEUL encodeur pour toute la diffusion (pas de coupure ni de blanc entre les morceaux) ; on découpe le flux MP3 aux limites de trames.
+    const enc = new Mp3Encoder(1, rate, KBPS);
+    let pendingBytes = new Uint8Array(0);
+    const framesPerSegment = Math.ceil((SEGMENT_SECONDS * rate) / 1152);
+    const takeFrames = (max: number, force: boolean) => {
+      let o = 0, n = 0;
+      while (n < max) { const l = frameLength(pendingBytes, o); if (!l || o + l > pendingBytes.length) break; o += l; n++; }
+      if (n === 0 || (!force && n < max)) return;
+      if (force && (n * 1152) / rate < MIN_LAST_SEGMENT_SECONDS) { pendingBytes = new Uint8Array(0); return; }
+      const body = pendingBytes.slice(0, o); pendingBytes = pendingBytes.slice(o);
+      queue.push({ seq: seq++, ms: Math.round((n * 1152 * 1000) / rate), body: new Blob([body as BlobPart], { type: "audio/mpeg" }) });
+      setPending(queue.length); void pump();
+    };
+    const feed = (pcm: Int16Array) => {
+      for (let o = 0; o < pcm.length; o += 1152) {
+        const b = enc.encodeBuffer(pcm.subarray(o, o + 1152));
+        if (b.length) { const m = new Uint8Array(pendingBytes.length + b.length); m.set(pendingBytes); m.set(b, pendingBytes.length); pendingBytes = m; }
+      }
+      while (true) { const before = pendingBytes.length; takeFrames(framesPerSegment, false); if (pendingBytes.length === before) break; }
+    };
     const pump = async () => {
       if (uploading) return; uploading = true;
       while (queue.length && !failed) {
@@ -109,17 +137,6 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
       }
       uploading = false;
     };
-    const flush = (final: boolean) => {
-      if (!samples || (final && samples < rate * MIN_LAST_SEGMENT_SECONDS)) { chunks = []; samples = 0; return; }
-      const enc = new Mp3Encoder(1, rate, KBPS);
-      const parts: Uint8Array[] = [];
-      for (const c of chunks) for (let o = 0; o < c.length; o += 1152) { const b = enc.encodeBuffer(c.subarray(o, o + 1152)); if (b.length) parts.push(new Uint8Array(b)); }
-      const tail = enc.flush(); if (tail.length) parts.push(new Uint8Array(tail));
-      const ms = Math.round((samples / rate) * 1000);
-      chunks = []; samples = 0;
-      queue.push({ seq: seq++, ms, body: new Blob(parts as BlobPart[], { type: "audio/mpeg" }) });
-      setPending(queue.length); void pump();
-    };
     node.onaudioprocess = (e) => {
       if (state.stopped) return;
       const inp = e.inputBuffer.getChannelData(0);
@@ -131,12 +148,13 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
         out[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
       }
       setLevel(peak);
-      chunks.push(out); samples += out.length;
-      if (samples >= rate * SEGMENT_SECONDS) flush(false);
+      feed(out);
     };
     (state as typeof state & { finish?: () => Promise<void> }).finish = async () => {
       state.stopped = true; player.pause(); node.disconnect(); src.disconnect(); stream?.getTracks().forEach((t) => t.stop()); objectUrls.forEach((u) => URL.revokeObjectURL(u));
-      flush(true);
+      const tail = enc.flush();
+      if (tail.length) { const m = new Uint8Array(pendingBytes.length + tail.length); m.set(pendingBytes); m.set(tail, pendingBytes.length); pendingBytes = m; }
+      takeFrames(framesPerSegment, true);
       for (let i = 0; i < 600 && (queue.length || uploading) && !failed; i++) await new Promise((res) => setTimeout(res, 300));
       await ctx.close().catch(() => undefined);
     };
