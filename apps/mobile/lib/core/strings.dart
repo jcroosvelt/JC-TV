@@ -8,7 +8,7 @@ class Strings {
     'fr': {
       'readings': 'Lectures', 'readAll': 'Lire les lectures', 'tileIntentions': 'Demande de prière', 'tilePastoral': 'Pastorale', 'tileDonate': 'Dons',
       'radioListen': 'Écouter la radio', 'radioPause': 'Mettre en pause', 'radioStop': 'Arrêter la radio',
-      'radioLoading': 'Connexion au flux…', 'radioPlaying': 'En lecture', 'radioPaused': 'En pause',
+      'radioLoading': 'Connexion au flux…', 'radioReconnecting': 'Reconnexion au direct…', 'radioPlaying': 'En lecture', 'radioPaused': 'En pause',
       'radioError': 'Flux radio indisponible. Vérifiez votre réseau.',
       'radioBackgroundNote': 'La radio continue en arrière-plan, écran verrouillé, avec les commandes dans la notification.',
       'offlineSince': 'Hors ligne — données du', 'offlineNever': 'Hors ligne — aucune donnée enregistrée sur ce téléphone.',

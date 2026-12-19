@@ -81,7 +81,7 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
     try { await ctx.audioWorklet.addModule("/live-audio-worklet.js"); }
     catch { stream?.getTracks().forEach((t) => t.stop()); await ctx.close().catch(() => undefined); await api(`/api/admin/live-audio/${id}/stop`, { method: "POST", body: "{}" }).catch(() => undefined); setProblem("Ce navigateur ne sait pas capter le son en direct (mettez Chrome à jour)."); return; }
     const node = new AudioWorkletNode(ctx, "live-tap", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: "explicit" });
-    const sink = ctx.createGain(); sink.gain.value = 0;                 // le micro n'est jamais renvoyé dans les haut-parleurs
+    const sink = ctx.createGain(); sink.gain.value = stream ? 0 : 1;   // micro : jamais renvoyé dans les haut-parleurs (écho) ; fichiers : audibles ici, ce qui empêche le navigateur de suspendre la page en arrière-plan
     src.connect(node); node.connect(sink); sink.connect(ctx.destination);
     const state = { ctx, stream, node, stopped: false, id };
     st.current = state;
@@ -196,7 +196,7 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
               {files.length > 0 && <span className="muted">{files.length} fichier(s) : {files.map((f) => f.name).join(", ")}</span>}
             </label>
           )}
-          {source === "files" && <p className="muted">Ne diffusez que de la musique dont l&apos;église a les droits (œuvres libres, compositions de la chorale, licence). La diffusion s&apos;arrête à la fin de la liste.</p>}
+          {source === "files" && <p className="muted">Vous entendez la musique sur cet appareil pendant la diffusion : c&apos;est voulu, sinon le navigateur peut couper le son quand vous quittez la page (baissez le volume si besoin). Ne diffusez que de la musique dont l&apos;église a les droits (œuvres libres, compositions de la chorale, licence). La diffusion s&apos;arrête à la fin de la liste.</p>}
           {source === "mic" && <label>Micro
             <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
               <option value="">Micro par défaut</option>

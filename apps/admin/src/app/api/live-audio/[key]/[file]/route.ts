@@ -8,7 +8,8 @@ type Ctx = { params: Promise<{ key: string; file: string }> };
  */
 export async function GET(req: Request, ctx: Ctx) {
   const { key, file } = await ctx.params;
-  try { throttleIp(req, "live-audio", 300, 60_000); } catch { return new Response("Trop de requêtes", { status: 429 }); }
+  // Limite large : des fidèles derrière une même adresse (réseau mobile) ne doivent pas se bloquer entre eux.
+  try { throttleIp(req, "live-audio", 1200, 60_000); } catch { return new Response("Trop de requêtes", { status: 429 }); }
   const churchId = await currentChurchId();
   if (file === "index.m3u8") {
     const p = await playlistFor(churchId, key);

@@ -7,7 +7,7 @@ import '../../core/strings.dart';
 String _stateLabel(Strings t, RadioController r, Map<String, dynamic> item) {
   if (!r.isCurrent(item)) return t('radioListen');
   return switch (r.phase) {
-    RadioPhase.loading => t('radioLoading'),
+    RadioPhase.loading => r.reconnecting ? t('radioReconnecting') : t('radioLoading'),
     RadioPhase.playing => t('radioPlaying'),
     RadioPhase.error => t('radioError'),
     _ => t('radioPaused'),
@@ -33,6 +33,7 @@ class RadioSurface extends StatelessWidget {
         icon: Icon(on ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded),
         onPressed: () => r.toggle(item),
       ),
+      if (r.isCurrent(item) && r.phase == RadioPhase.error && r.diagnostic != null) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: SelectableText(r.diagnostic!, style: Theme.of(context).textTheme.bodySmall)),
       Text(t('radioBackgroundNote'), style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
     ]);
   }
