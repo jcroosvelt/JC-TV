@@ -27,7 +27,7 @@ function parseDate(d: string) {
   return p.data;
 }
 
-const readingCols = `reading_date::text AS date, reference, translation, source, body, meditation, commentary, commentary_author AS "commentaryAuthor", status`;
+const readingCols = `reading_date::text AS date, reference, translation, source, body, meditation, commentary, commentary_author AS "commentaryAuthor", sections, context, status`;
 const prayerCols = `prayer_date::text AS date, title, body, status`;
 
 /** Lecture + prière pour une date. Sans date : « aujourd'hui » selon le fuseau de l'église. Membres : publié seulement. */
@@ -63,7 +63,7 @@ export async function upsertReading(actor: SessionInfo, date: string, raw: unkno
       `INSERT INTO daily_readings(church_id,reading_date,reference,translation,source,body,meditation,commentary,commentary_author,status,created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
        ON CONFLICT (church_id, reading_date) DO UPDATE SET reference=EXCLUDED.reference, translation=EXCLUDED.translation, source=EXCLUDED.source,
-         body=EXCLUDED.body, meditation=EXCLUDED.meditation, commentary=EXCLUDED.commentary, commentary_author=EXCLUDED.commentary_author,
+         body=EXCLUDED.body, sections=NULL, context=NULL, meditation=EXCLUDED.meditation, commentary=EXCLUDED.commentary, commentary_author=EXCLUDED.commentary_author,
          status=EXCLUDED.status, updated_at=now()
        RETURNING ${readingCols}`,
       [actor.churchId, day, d.reference, d.translation, d.source, d.body, d.meditation, d.commentary, d.commentaryAuthor, d.status, actor.userId])).rows[0];

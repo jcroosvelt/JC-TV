@@ -198,7 +198,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 10),
           ],
           if (m.contains('reading')) ...[
-            const ReadingSection(),
+            ReadingSection(compact: true, onOpen: () => widget.onGoTab('readings')),
             const SizedBox(height: 10),
           ],
           Text(

@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/widgets.dart' show Size;
 import 'package:material_ui/material_ui.dart' show TextFormField;
 import 'package:flutter_test/flutter_test.dart';
@@ -96,7 +98,9 @@ void dailyTests() {
     await s.signIn('a@b.c', 'bon-mot-de-passe');
     await t.pumpAndSettle();
     expect(find.text('Lecture du jour'), findsOneWidget);
-    expect(find.text('Jean 3, 16-18'), findsOneWidget);
+    expect(find.text('Jean 3, 16-18'), findsOneWidget);      // accueil : aperçu
+    await t.tap(find.text('Lectures'));                       // onglet Lectures : texte complet
+    await t.pumpAndSettle();
     expect(find.textContaining('Crampon 1923'), findsOneWidget);
     expect(find.textContaining('Domaine public'), findsOneWidget);
     expect(find.text('Méditation'), findsOneWidget);
@@ -124,6 +128,35 @@ void dailyTests() {
     await t.pumpAndSettle();
     expect(find.text('Prière du matin'), findsOneWidget);
     expect(find.text('Seigneur, merci.'), findsOneWidget);
+  });
+
+  testWidgets('lectures AELF structurées : contexte liturgique, 1re lecture, psaume, 2e lecture le dimanche, évangile', (t) async {
+    t.view.physicalSize = const Size(800, 3200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Map<String, dynamic> sec(String kind, String label, String ref, String text) => {'kind': kind, 'label': label, 'reference': ref, 'title': '', 'intro': '', 'refrain': '', 'acclamation': '', 'text': text};
+    final server = fakeServer(config: readingCfg(), extra: (r) async {
+      if (r.url.path == '/api/daily') {
+        return http.Response(jsonEncode({'date': '2026-12-20', 'prayer': null, 'reading': {
+          'date': '2026-12-20', 'reference': '2 S 7 ; Ps 88 ; Rm 16 ; Lc 1', 'translation': 'Lectionnaire AELF', 'source': 'AELF', 'body': 'x', 'meditation': '', 'commentary': '', 'commentaryAuthor': '', 'status': 'published',
+          'context': {'line': 'dimanche, 4e semaine de l\'Avent, Année B, violet', 'title': '4e dimanche de l\'Avent', 'color': 'violet', 'year': 'B', 'weekday': 'dimanche'},
+          'sections': [sec('first', 'Première lecture', '2 S 7, 1-5', 'Texte un'), sec('psalm', 'Psaume', 'Ps 88', 'Texte deux'), sec('second', 'Deuxième lecture', 'Rm 16, 25-27', 'Texte trois'), sec('gospel', 'Évangile', 'Lc 1, 26-38', 'Texte quatre')],
+        }}), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+      }
+      return null;
+    });
+    final s = makeState(server: server);
+    await t.pumpWidget(ChurchApp(state: s));
+    await t.pumpAndSettle();
+    await s.signIn('a@b.c', 'bon-mot-de-passe');
+    await t.pumpAndSettle();
+    expect(find.text('Dimanche, 4e semaine de l\'Avent, Année B, violet'), findsOneWidget);   // accueil : contexte + références
+    expect(find.textContaining('Texte un'), findsNothing);
+    await t.tap(find.text('Lectures'));
+    await t.pumpAndSettle();
+    for (final x in ['Première lecture', 'Psaume', 'Deuxième lecture', 'Évangile', 'Texte un', 'Texte quatre']) {
+      expect(find.text(x), findsOneWidget, reason: x);
+    }
   });
 
   testWidgets('onglet Lectures : remplace la Bible dans la barre, lecture et prière du jour', (t) async {

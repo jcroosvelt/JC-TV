@@ -51,7 +51,7 @@ export default function Dashboard() {
   const [box, setBox] = useState<{ prayer: PrayerReq[]; pastoral: PastoralReq[] } | null>(null); const [dels, setDels] = useState<DelReq[]>([]); const [replies, setReplies] = useState<Record<string, string>>({});
   const [camps, setCamps] = useState<Camp[]>([]); const [reps, setReps] = useState<Rep[]>([]); const [sans, setSans] = useState<San[]>([]);
   const [regs, setRegs] = useState<{ id: string; list: { displayName: string; email: string }[] } | null>(null);
-  const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [tab, setTab] = useState("accueil"); const [open, setOpen] = useState(false);
+  const [week, setWeek] = useState<{ date: string; reference: string; source: string; status: string; context: { line: string; title: string } | null }[]>([]); const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [tab, setTab] = useState("accueil"); const [open, setOpen] = useState(false);
   const can = (p: string) => !!me?.permissions.includes(p);
 
   const load = useCallback(async () => {
@@ -64,6 +64,11 @@ export default function Dashboard() {
       if (m.permissions.includes("members.manage")) setDels(await api<DelReq[]>("/api/admin/deletion-requests"));
       if (m.permissions.includes("media.write")) setMeds(await api<Med[]>("/api/media?all=1"));
       if (m.permissions.includes("moderation.write")) { setReps(await api<Rep[]>("/api/admin/moderation/reports")); setSans(await api<San[]>("/api/admin/moderation/sanctions")); }
+      if (m.permissions.includes("content.write")) {
+        const from = new Date(), to = new Date(Date.now() + 8 * 86400_000);
+        const iso = (d: Date) => d.toISOString().slice(0, 10);
+        setWeek((await api<{ readings: typeof week }>(`/api/admin/daily?from=${iso(from)}&to=${iso(to)}`)).readings);
+      }
       if (m.permissions.includes("content.write")) { setCamps(await api<Camp[]>("/api/admin/notifications")); setEvs(await api<Ev[]>("/api/events" + q)); setGrps(await api<Grp[]>("/api/groups" + q)); }
     } catch (x) { if ((x as { status?: number }).status === 401) location.href = "/login"; else setErr((x as Error).message); }
   }, []);
@@ -73,6 +78,14 @@ export default function Dashboard() {
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setErr(""); setMsg("");
     try { await fn(); setMsg(ok); await load(); } catch (x) { setErr((x as Error).message); }
+  };
+  const syncAelf = async (refresh: boolean) => {
+    setErr(""); setMsg("");
+    try {
+      const r = await api<{ enabled: boolean; imported: number; skipped: number; failed: number }>("/api/admin/daily/sync", { method: "POST", body: JSON.stringify({ refresh }) });
+      setMsg(!r.enabled ? "La synchronisation AELF est désactivée sur ce serveur (AELF_SYNC=0)." : `AELF : ${r.imported} jour(s) importé(s), ${r.skipped} déjà présent(s)${r.failed ? `, ${r.failed} échec(s) — réessayez dans un moment` : ""}.`);
+      await load();
+    } catch (x) { setErr((x as Error).message); }
   };
   if (!me || !cfg) return <main className="auth"><p>{err || "Chargement…"}</p></main>;
   const newReq = (box?.pastoral.filter((r) => r.status === "new").length ?? 0) + (box?.prayer.filter((r) => r.status === "new").length ?? 0);
@@ -108,6 +121,15 @@ export default function Dashboard() {
         {msg && <div role="status" className="alert alert-ok">{msg}</div>}
         {tab === "accueil" && <Overview me={me} stats={stats} go={setTab} />}
       {tab === "lecture" && <>
+      {can("content.write") && <section className="card">
+        <h2>Lectures de la messe (AELF)</h2>
+        <p className="muted">Les lectures du jour et des 7 jours suivants sont importées automatiquement chaque jour depuis le lectionnaire de l'AELF : 1re lecture, psaume et évangile en semaine, avec la 2e lecture les dimanches et fêtes. Une lecture saisie à la main n'est jamais écrasée.</p>
+        <div className="actions"><button className="btn" onClick={() => void syncAelf(false)}>Synchroniser maintenant</button><button className="btn btn-ghost" onClick={() => void syncAelf(true)}>Tout réimporter (lectures AELF seulement)</button></div>
+        {week.length === 0 ? <p className="muted" style={{ marginTop: 12 }}>Aucune lecture programmée pour les 8 prochains jours.</p> : week.map((w) => (
+          <div key={w.date} className="row"><strong>{new Date(w.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</strong> <em>{w.status === "published" ? "publiée" : "brouillon"}</em>
+            {w.context && <div className="muted">{w.context.line}{w.context.title ? ` — ${w.context.title}` : ""}</div>}
+            <div>{w.reference}</div></div>))}
+      </section>}
       {can("content.write") && <DailyForm onSave={(kind, date, b) => run(() => api(`/api/admin/daily/${kind}/${date}`, { method: "PUT", body: JSON.stringify(b) }), kind === "reading" ? "Lecture enregistrée." : "Prière enregistrée.")} />}
       </>}
       {tab === "annonces" && <>

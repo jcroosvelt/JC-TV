@@ -17,3 +17,9 @@ Les textes du lectionnaire sont © AELF. L'API est publique, mais **je n'ai trou
 - Pas de lectionnaire hors ligne complet : seuls les jours importés sont disponibles ; le mode hors ligne (Lot 13) mettra en cache les jours déjà lus.
 - Pas d'évangéliaire illustré ni de commentaires : l'AELF fournit les textes, pas de méditation.
 - Si l'AELF change le format de son API, l'import s'arrête proprement (tests sur la forme attendue).
+
+## Synchronisation sur 7 jours, sections et contexte (migration 0014)
+
+- La synchronisation importe aujourd'hui + 7 jours. Le cron Vercel Hobby ne passe qu'une fois par jour (04:17 UTC) ; pour tester tout de suite : tableau de bord → Lecture et prière du jour → « Synchroniser maintenant » (`POST /api/admin/daily/sync`, permission `content.write`, 6 appels/minute). « Tout réimporter » rafraîchit les lectures de source AELF uniquement ; une saisie manuelle n'est jamais écrasée.
+- Sections stockées (`daily_readings.sections`, jsonb) : Première lecture, Psaume (ou cantique), Évangile ; Deuxième lecture seulement les dimanches, solennités et fêtes.
+- Contexte (`daily_readings.context`) : jour, semaine et temps liturgique, année (A/B/C calculée pour les dimanches si l'API ne la donne pas), couleur, nom de la fête/du saint.
