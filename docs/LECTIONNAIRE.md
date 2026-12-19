@@ -9,8 +9,8 @@
 ## Activation (activée par défaut, décision du propriétaire du projet)
 Aucune variable requise : la synchronisation tourne dès que la tâche planifiée est active (`CRON_SECRET` défini). Pour la couper : `AELF_SYNC=0`. Réglage optionnel : `AELF_ZONE` (`romain` par défaut (calendrier universel, choix du propriétaire) ; aussi `afrique`, `france`, `belgique`, `canada`, `luxembourg`, `suisse`). Calendrier régional : choisir la zone la plus proche du calendrier de l'église.
 
-## Reste à faire (accord AELF)
-Les textes du lectionnaire sont © AELF. L'API est publique, mais **je n'ai trouvé aucune condition de réutilisation écrite** sur aelf.org (les mentions légales n'en donnent pas). Le propriétaire a choisi d'activer ; il reste à écrire à l'AELF (58 avenue de Breteuil, 75007 Paris ; formulaire de contact du site) pour obtenir son accord de réutilisation dans l'app de l'église. Si l'AELF refuse, mettre `AELF_SYNC=0` : la saisie manuelle fonctionne comme avant.
+## Statut de réutilisation (décision du propriétaire)
+Les textes du lectionnaire sont © AELF. Aucune condition de réutilisation écrite n'a été trouvée sur aelf.org. Le propriétaire a décidé d'utiliser l'API sans accord écrit, car cette partie de l'app n'est pas commerciale (usage gratuit, sans publicité ni vente). Cette décision est la sienne et n'est pas une autorisation de l'AELF : si l'usage devenait commercial, ou si l'AELF le demandait, mettre `AELF_SYNC=0` (la saisie manuelle fonctionne comme avant). La source reste affichée dans l'app.
 
 ## Limites
 - Messe du jour uniquement (pas les messes de vigile/nuit ; une seule messe par jour).
