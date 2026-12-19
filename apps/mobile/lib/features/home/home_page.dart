@@ -82,22 +82,18 @@ class _HomePageState extends State<HomePage> {
     void open(Widget page) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     // Raccourcis vers ce qui n'est PAS déjà dans la barre du bas (Accueil, Direct, Bible, Activités, Profil).
+    // Tous les raccourcis convenus sont toujours visibles ; si le module n'est pas encore activé par l'église, un message « bientôt disponible » s'affiche.
+    void soon() => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('comingSoon'))));
+    VoidCallback go(String module, Widget Function() page) => m.contains(module) ? () => open(page()) : soon;
     final tiles = <(String, IconData, VoidCallback)>[
-      if (m.contains('bible'))
-        (t('bible'), Icons.menu_book_rounded, () => open(const BiblePage())),
-      if (m.contains('prayer'))
-        (t('prayer'), Icons.volunteer_activism_rounded, () => open(const PrayerPage())),
-      if (m.contains('donations'))
-        (t('donate'), Icons.volunteer_activism_outlined, () => open(const DonatePage())),
-      if (m.contains('donations'))
-        (t('f_intention_messe'), Icons.church_rounded, () => open(const DonatePage(fund: 'intention_messe'))),
-      if (m.contains('requests'))
-        (t('tileIntentions'), Icons.favorite_rounded, () => open(const PrayerRequestPage())),
-      if (m.contains('pastoral'))
-        (t('tilePastoral'), Icons.support_agent_rounded, () => open(const PastoralRequestPage())),
-      if (m.contains('shop'))
-        (t('shop'), Icons.storefront_rounded, () => open(const ShopPage())),
-    ].take(8).toList();
+      (t('bible'), Icons.menu_book_rounded, go('bible', () => const BiblePage())),
+      (t('prayer'), Icons.volunteer_activism_rounded, go('prayer', () => const PrayerPage())),
+      (t('donate'), Icons.volunteer_activism_outlined, go('donations', () => const DonatePage())),
+      (t('f_intention_messe'), Icons.church_rounded, go('donations', () => const DonatePage(fund: 'intention_messe'))),
+      (t('tileIntentions'), Icons.favorite_rounded, go('requests', () => const PrayerRequestPage())),
+      (t('tilePastoral'), Icons.support_agent_rounded, go('pastoral', () => const PastoralRequestPage())),
+      (t('shop'), Icons.storefront_rounded, go('shop', () => const ShopPage())),
+    ];
 
     return RefreshIndicator(
       onRefresh: _refresh,

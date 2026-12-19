@@ -518,63 +518,117 @@ class _ProfilePageState extends State<ProfilePage> {
     final m = s.config.modules;
     final th = Theme.of(context).textTheme;
     final user = (s.me?['user'] as Map?)?['email'] ?? '';
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Text('${t('signedInAs')} $user'),
-      const SizedBox(height: 16),
-      if (_msg != null) Text(_msg!, style: TextStyle(color: Theme.of(context).colorScheme.primary)),
-      if (_err != null) Text(_err!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-      Text(t('editProfile'), style: th.titleLarge),
-      const SizedBox(height: 8),
-      TextField(controller: _name, maxLength: 120, decoration: InputDecoration(labelText: t('displayName'), border: const OutlineInputBorder())),
-      TextField(controller: _pseudo, maxLength: 30, decoration: InputDecoration(labelText: t('pseudo'), helperText: t('pseudoHelp'), border: const OutlineInputBorder())),
-      if (s.config.languages.length > 1)
-        DropdownButtonFormField<String>(
-          initialValue: s.config.languages.contains(_locale) ? _locale : s.config.languages.first,
-          decoration: InputDecoration(labelText: t('language'), border: const OutlineInputBorder()),
-          items: [for (final l in s.config.languages) DropdownMenuItem(value: l, child: Text(l.toUpperCase()))],
-          onChanged: (v) => setState(() => _locale = v ?? 'fr'),
+    final cs = Theme.of(context).colorScheme;
+    final shown = _name.text.trim().isEmpty ? '$user' : _name.text.trim();
+    final initials = shown.trim().isEmpty ? '?' : shown.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
+    Widget section(String title, List<Widget> kids) => Card(
+          elevation: 0,
+          margin: const EdgeInsets.only(bottom: 14),
+          color: cs.surfaceContainerLow,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: cs.outlineVariant.withValues(alpha: .5))),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title.toUpperCase(), style: th.labelMedium?.copyWith(color: cs.primary, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
+              const SizedBox(height: 12),
+              ...kids,
+            ]),
+          ),
+        );
+    Widget link(IconData icon, String label, Widget page) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          leading: Container(
+            width: 38, height: 38,
+            decoration: BoxDecoration(color: cs.primaryContainer.withValues(alpha: .6), borderRadius: BorderRadius.circular(11)),
+            child: Icon(icon, size: 20, color: cs.primary),
+          ),
+          title: Text(label, style: th.bodyLarge?.copyWith(fontWeight: FontWeight.w500)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
+        );
+    InputDecoration deco(String label, {String? help, IconData? icon}) => InputDecoration(
+          labelText: label, helperText: help, counterText: '',
+          prefixIcon: icon == null ? null : Icon(icon, size: 20),
+          filled: true, fillColor: cs.surface,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        );
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+      Container(
+        padding: const EdgeInsets.all(18),
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(colors: [cs.primary, Color.lerp(cs.primary, cs.tertiary, .55) ?? cs.primary], begin: Alignment.topLeft, end: Alignment.bottomRight),
         ),
-      const SizedBox(height: 8),
-      FilledButton(
-        onPressed: () => _run(() async {
-          await s.api.call('PATCH', '/api/me/profile', {'displayName': _name.text.trim(), 'locale': _locale, 'pseudo': _pseudo.text.trim()});
-          s.setLang(_locale);
-          await s.refreshMe();
-        }, t('sent')),
-        child: Text(t('save')),
+        child: Row(children: [
+          CircleAvatar(radius: 30, backgroundColor: Colors.white.withValues(alpha: .22), child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700))),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: th.titleLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text('$user', maxLines: 1, overflow: TextOverflow.ellipsis, style: th.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: .85))),
+            ]),
+          ),
+        ]),
       ),
-      const Divider(height: 32),
-      Text(t('changePassword'), style: th.titleLarge),
-      const SizedBox(height: 8),
-      TextField(controller: _cur, obscureText: true, decoration: InputDecoration(labelText: t('currentPassword'), border: const OutlineInputBorder())),
-      const SizedBox(height: 8),
-      TextField(controller: _next, obscureText: true, decoration: InputDecoration(labelText: t('newPassword'), border: const OutlineInputBorder())),
-      const SizedBox(height: 8),
-      OutlinedButton(
-        onPressed: () => _run(() async {
-          await s.api.call('POST', '/api/me/password', {'current': _cur.text, 'next': _next.text});
-          _cur.clear();
-          _next.clear();
-        }, t('passwordChanged')),
-        child: Text(t('changePassword')),
-      ),
-      const Divider(height: 32),
-        ListTile(contentPadding: EdgeInsets.zero, title: Text(t('notifications')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsPage()))),
-      if (m.contains('shop'))
-        ListTile(contentPadding: EdgeInsets.zero, title: Text(t('shop')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ShopPage()))),
-      if (m.contains('donations'))
-        ListTile(contentPadding: EdgeInsets.zero, title: Text(t('donate')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DonatePage()))),
-      if (m.contains('shop') || m.contains('donations'))
-        ListTile(contentPadding: EdgeInsets.zero, title: Text(t('myOrders')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyOrdersPage()))),
-      if (m.contains('requests') || m.contains('pastoral')) ...[
-        ListTile(contentPadding: EdgeInsets.zero, title: Text(t('myRequests')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyRequestsPage()))),
-      ],
-      if (m.contains('pastoral'))
-        ListTile(contentPadding: EdgeInsets.zero, title: Text(t('pastoral')), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PastoralRequestPage()))),
-      const Divider(height: 32),
-      Text(t('privacy'), style: th.titleLarge),
-      const SizedBox(height: 8),
+      if (_msg != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_msg!, style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600))),
+      if (_err != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_err!, style: TextStyle(color: cs.error))),
+      section(t('editProfile'), [
+        TextField(controller: _name, maxLength: 120, decoration: deco(t('displayName'), icon: Icons.person_outline)),
+        const SizedBox(height: 12),
+        TextField(controller: _pseudo, maxLength: 30, decoration: deco(t('pseudo'), help: t('pseudoHelp'), icon: Icons.alternate_email)),
+        if (s.config.languages.length > 1) ...[
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: s.config.languages.contains(_locale) ? _locale : s.config.languages.first,
+            decoration: deco(t('language'), icon: Icons.language),
+            items: [for (final l in s.config.languages) DropdownMenuItem(value: l, child: Text(l.toUpperCase()))],
+            onChanged: (v) => setState(() => _locale = v ?? 'fr'),
+          ),
+        ],
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: () => _run(() async {
+              await s.api.call('PATCH', '/api/me/profile', {'displayName': _name.text.trim(), 'locale': _locale, 'pseudo': _pseudo.text.trim()});
+              s.setLang(_locale);
+              await s.refreshMe();
+            }, t('sent')),
+            child: Text(t('save')),
+          ),
+        ),
+      ]),
+      section(t('changePassword'), [
+        TextField(controller: _cur, obscureText: true, decoration: deco(t('currentPassword'), icon: Icons.lock_outline)),
+        const SizedBox(height: 12),
+        TextField(controller: _next, obscureText: true, decoration: deco(t('newPassword'), icon: Icons.lock_reset)),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: () => _run(() async {
+              await s.api.call('POST', '/api/me/password', {'current': _cur.text, 'next': _next.text});
+              _cur.clear();
+              _next.clear();
+            }, t('passwordChanged')),
+            child: Text(t('changePassword')),
+          ),
+        ),
+      ]),
+      section(t('mySpace'), [
+        link(Icons.notifications_none, t('notifications'), const NotificationsPage()),
+        if (m.contains('shop')) link(Icons.storefront_outlined, t('shop'), const ShopPage()),
+        if (m.contains('donations')) link(Icons.favorite_border, t('donate'), const DonatePage()),
+        if (m.contains('shop') || m.contains('donations')) link(Icons.receipt_long_outlined, t('myOrders'), const MyOrdersPage()),
+        if (m.contains('requests') || m.contains('pastoral')) link(Icons.inbox_outlined, t('myRequests'), const MyRequestsPage()),
+        if (m.contains('pastoral')) link(Icons.volunteer_activism_outlined, t('pastoral'), const PastoralRequestPage()),
+      ]),
+      section(t('privacy'), [
       const LegalLinks(withDeletion: true),
+      const SizedBox(height: 8),
       OutlinedButton(
         onPressed: () async {
           String? text;
@@ -617,10 +671,15 @@ class _ProfilePageState extends State<ProfilePage> {
               if (mounted) setState(() => _deletion = d as Map<String, dynamic>?);
             }, t('deletionSent'));
           },
-          child: Text(t('deleteAccount')),
+          child: Text(t('deleteAccount'), style: TextStyle(color: cs.error)),
         ),
-      const Divider(height: 32),
-      OutlinedButton(onPressed: s.signOut, child: Text(t('signOut'))),
+      ]),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.logout),
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        onPressed: s.signOut,
+        label: Text(t('signOut')),
+      ),
     ]);
   }
 }

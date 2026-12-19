@@ -70,9 +70,12 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    testWidgets('l\'icône Bible n\'apparaît que si le module est activé', (t) async {
+    testWidgets('module Bible désactivé : la tuile reste visible mais annonce « Bientôt disponible »', (t) async {
       await openBible(t, modules: ['home']);
-      expect(find.text('Bible'), findsNothing);
+      await t.tap(find.text('Bible'));
+      await t.pumpAndSettle();
+      expect(find.text('Cette rubrique arrive bientôt.'), findsOneWidget);
+      expect(find.text('Ancien Testament'), findsNothing);
     });
 
     testWidgets('livres, chapitre, lecture et licence affichée', (t) async {

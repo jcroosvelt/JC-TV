@@ -59,8 +59,10 @@ void main() {
     final s = await boot(t, cfg: cfgJson(modules: ['home']));
     await s.signIn('a@b.c', 'bon-mot-de-passe');
     await t.pumpAndSettle();
-    expect(find.text('Direct'), findsNothing);
-    expect(find.text('Prière'), findsNothing);
+    expect(find.text('Direct'), findsNothing);    // onglet du bas masqué
+    await t.tap(find.text('Faire un don'));      // raccourci d'accueil toujours visible
+    await t.pumpAndSettle();
+    expect(find.text('Cette rubrique arrive bientôt.'), findsOneWidget);
   });
 
   testWidgets('changement de langue en créole', (t) async {
