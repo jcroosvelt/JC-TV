@@ -18,3 +18,11 @@ Variables d'environnement Vercel du projet de l'église (en plus de `DATABASE_UR
 - `CRON_SECRET` : chaîne aléatoire d'au moins 16 caractères. Vercel l'envoie automatiquement en `Authorization: Bearer` à la route `/api/jobs/run` programmée dans `apps/admin/vercel.json` (une fois par jour à 04:17 UTC).
 - `FCM_SERVICE_ACCOUNT_JSON` (facultatif) : contenu JSON du compte de service Firebase de l'église. Sans lui, les notifications restent visibles dans l'app mais ne sont pas poussées sur les téléphones.
 Migration à appliquer : `0008_notifications_chat.sql` (le runner `pnpm --filter @jc-tv/database migrate` s'en charge).
+
+## Protection contre les abus (limitation de débit)
+L'application limite déjà les tentatives **par instance** (mémoire du serveur) : connexion, inscription, mot de passe oublié, envoi de segments audio, écoute du direct (voir `lib/rate-limit.ts`, `throttleIp`). Sur Vercel, plusieurs instances peuvent tourner en parallèle : cette limite est donc une première barrière, pas une garantie globale.
+
+**À faire par le propriétaire (non fait, non vérifié) :** dans le tableau de bord Vercel → projet → *Firewall*, ajouter une règle de limitation de débit sur `/api/auth/*` (par exemple 20 requêtes par minute et par IP) et sur `/api/live-audio/*` selon la fréquentation constatée. Vérifier ensuite l'effet avec quelques requêtes répétées.
+
+## Diffusion audio en direct (ADR-021)
+Aucune configuration supplémentaire : tables créées par la migration 0019. Surveiller la taille de la base Neon et la bande passante Vercel lors des premières diffusions réelles ; le son est supprimé 60 s après la fin.

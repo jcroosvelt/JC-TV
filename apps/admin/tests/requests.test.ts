@@ -5,7 +5,7 @@ import { setPool } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { login, validateSession, type SessionInfo } from "@/lib/auth";
 import { changePassword, exportMyData, getProfile, listDeletionRequests, listSessions, myDeletionRequest, processDeletion, requestDeletion, revokeSession, setAvatar, updateProfile } from "@/lib/profile";
-import { addPrayerComment, deletePrayerComment, listPrayerComments, memberAvatar, setPrayerSupport } from "@/lib/requests";
+import { addPrayerComment, deletePrayerComment, staffListPrayerComments, listPrayerComments, memberAvatar, setPrayerSupport } from "@/lib/requests";
 import { cancelMyPastoralRequest, createPastoralRequest, createPrayerRequest, deleteMyPrayerRequest, inbox, myRequests, publicPrayerWall, purgeExpiredRequests, updatePastoralRequestStaff, updatePrayerRequestStaff } from "@/lib/requests";
 import { GET as inboxRoute } from "@/app/api/admin/requests/route";
 import { POST as prayerRoute } from "@/app/api/prayer-requests/route";
@@ -123,6 +123,9 @@ describe("intentions de prière", () => {
     expect((await publicPrayerWall(other))[0].commentCount).toBe(1);
     await expect(deletePrayerComment(other, c1.id)).rejects.toMatchObject({ status: 404 });   // ni auteur ni personnel
     const c2 = await addPrayerComment(other, sharedId, { body: "Amen." });
+    expect((await staffListPrayerComments(pastor(), sharedId)).map((c) => c.id)).toContain(c2.id);   // le personnel voit tout
+    await expect(staffListPrayerComments(member, sharedId)).rejects.toMatchObject({ status: 403 });   // pas un simple membre
+    await expect(staffListPrayerComments(pastor(), "pas-un-uuid")).rejects.toMatchObject({ status: 404 });
     await deletePrayerComment(pastor(), c2.id);                                              // personnel
     await deletePrayerComment(member, c1.id);                                                // auteur
     expect((await listPrayerComments(other, sharedId)).length).toBe(0);

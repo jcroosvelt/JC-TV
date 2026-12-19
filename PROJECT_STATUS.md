@@ -31,6 +31,7 @@
 | 17 | Limitation par adresse IP : connexion 30/min, inscription 10/10 min, acceptation d'invitation 10/10 min (en plus du verrouillage par compte) | Livré (2 tests). Compteur par instance serverless : limite globale à régler dans le pare-feu Vercel (docs/DEPLOYMENT.md) |
 | 18 | Mot de passe oublié (demande à l'administrateur, lien à usage unique 24 h), bouton radio toujours visible sur l'accueil, architecture vidéo/direct (contrat fournisseur, faux fournisseur, adaptateur Cloudflare non vérifié) | Livré : migration 0018, 8 tests serveur, 2 tests Flutter ; vidéo : architecture seulement (docs/VIDEO.md, ADR-019) |
 | 19 | Diffusion audio en direct depuis le tableau de bord (micro → MP3 → HLS audio sur Vercel+Neon, sans Cloudflare) | Fait, testé (7 tests + essai Chromium avec micro simulé + lecture ffprobe). **Non vérifié** : écoute sur un vrai téléphone, vrai micro, charge réelle |
+| 20 | Modération des commentaires du mur de prière (liste + suppression par le personnel) | Fait, testé (212 tests + essai navigateur). Pas d'APK à refaire (dashboard/serveur) |
 | 15 | Préproduction et publication | **En cours** : CI au vert, production en ligne, pages légales publiques et suppression de compte livrées ; reste clé de signature, compte Play, Firebase, essais sur téléphone (docs/RELEASE.md) |
 
 ## Décisions confirmées

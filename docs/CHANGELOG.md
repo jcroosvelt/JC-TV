@@ -21,3 +21,6 @@ Panneau « Diffuser du son en direct » (micro → MP3 → HLS audio), migration
 
 ## Audio en direct : source « fichiers audio »
 Le panneau peut diffuser une liste de fichiers audio (musique) au lieu du micro ; arrêt automatique en fin de liste. Testé dans Chromium avec deux MP3.
+
+## Lot 20 : modération des commentaires du mur de prière
+Le personnel (permission `requests.read`) voit les commentaires de chaque intention partagée, y compris retirée du mur, et peut les supprimer depuis « Demandes pastorales ». Route `GET /api/admin/requests/{id}/comments`. Section « Protection contre les abus » ajoutée à DEPLOYMENT.md.

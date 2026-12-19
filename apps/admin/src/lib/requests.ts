@@ -96,6 +96,15 @@ export async function addPrayerComment(a: SessionInfo, id: string, raw: unknown)
   });
 }
 
+/** Personnel (requests.read) : tous les commentaires d'une intention, y compris si elle a été retirée du mur. */
+export async function staffListPrayerComments(a: SessionInfo, id: string) {
+  requirePermission(a, "requests.read");
+  if (!uuid.safeParse(id).success) throw new AuthError(404, "Intention introuvable.");
+  return withChurch(a.churchId, async (tx) => (await tx.query(
+    `SELECT c.id, c.body, c.created_at AS "createdAt", ${authorName("c.user_id")} AS author
+       FROM prayer_comments c WHERE c.request_id = $1 ORDER BY c.created_at LIMIT 300`, [id])).rows);
+}
+
 /** Suppression d'un commentaire : son auteur, ou le personnel autorisé (requests.read). */
 export async function deletePrayerComment(a: SessionInfo, id: string) {
   if (!uuid.safeParse(id).success) throw new AuthError(404, "Commentaire introuvable.");

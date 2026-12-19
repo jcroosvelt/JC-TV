@@ -4,6 +4,7 @@ import { api, css } from "../ui";
 import { ShopPanel } from "./shop-panel";
 import { PrayersPanel } from "./prayers-panel";
 import { MembersPanel } from "./members-panel";
+import { PrayerComments } from "./prayer-comments";
 import { LiveAudioPanel } from "./live-audio-panel";
 
 type Me = { user: { displayName: string }; role: string; permissions: string[] };
@@ -298,6 +299,7 @@ export default function Dashboard() {
               {p.sharePublic && p.moderation === "rejected" && <button className="btn btn-ghost btn-sm" onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ moderation: "approved" }) }), "Remise sur le mur.")}>Remettre sur le mur</button>}
               <button className="btn btn-ghost btn-sm" onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) }), "Archivée.")}>Archiver</button>
             </div>
+            {p.sharePublic && <PrayerComments api={api} run={run} requestId={p.id} />}
           </div>
         ))}
       </section>}
