@@ -40,7 +40,7 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
   const [pending, setPending] = useState(0);
   const [problem, setProblem] = useState("");
   const mutedRef = useRef(false);
-  const st = useRef<{ ctx: AudioContext; stream: MediaStream | null; node: ScriptProcessorNode; stopped: boolean; id: string } | null>(null);
+  const st = useRef<{ ctx: AudioContext; stream: MediaStream | null; node: AudioWorkletNode; stopped: boolean; id: string } | null>(null);
 
   const refresh = useCallback(async () => { setLive(await api<Live>("/api/admin/live-audio")); }, [api]);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -78,7 +78,9 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
     let src: AudioNode;
     if (stream) src = ctx.createMediaStreamSource(stream);
     else { player.crossOrigin = "anonymous"; src = ctx.createMediaElementSource(player); }
-    const node = ctx.createScriptProcessor(4096, 1, 1);
+    try { await ctx.audioWorklet.addModule("/live-audio-worklet.js"); }
+    catch { stream?.getTracks().forEach((t) => t.stop()); await ctx.close().catch(() => undefined); await api(`/api/admin/live-audio/${id}/stop`, { method: "POST", body: "{}" }).catch(() => undefined); setProblem("Ce navigateur ne sait pas capter le son en direct (mettez Chrome à jour)."); return; }
+    const node = new AudioWorkletNode(ctx, "live-tap", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: "explicit" });
     const sink = ctx.createGain(); sink.gain.value = 0;                 // le micro n'est jamais renvoyé dans les haut-parleurs
     src.connect(node); node.connect(sink); sink.connect(ctx.destination);
     const state = { ctx, stream, node, stopped: false, id };
@@ -97,6 +99,8 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
       void ctx.resume().then(next);
     }
 
+    let wake: WakeLockSentinel | null = null;               // garde l'écran allumé (un téléphone qui s'endort coupe le son)
+    try { wake = (await navigator.wakeLock?.request("screen")) ?? null; } catch { /* non supporté : sans conséquence */ }
     const queue: Job[] = []; let seq = 0, uploading = false, failed = false;
     // Un SEUL encodeur pour toute la diffusion (pas de coupure ni de blanc entre les morceaux) ; on découpe le flux MP3 aux limites de trames.
     const enc = new Mp3Encoder(1, rate, KBPS);
@@ -137,9 +141,9 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
       }
       uploading = false;
     };
-    node.onaudioprocess = (e) => {
+    node.port.onmessage = (e: MessageEvent<Float32Array>) => {
       if (state.stopped) return;
-      const inp = e.inputBuffer.getChannelData(0);
+      const inp = e.data;
       const out = new Int16Array(inp.length);
       let peak = 0;
       for (let i = 0; i < inp.length; i++) {
@@ -151,7 +155,7 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
       feed(out);
     };
     (state as typeof state & { finish?: () => Promise<void> }).finish = async () => {
-      state.stopped = true; player.pause(); node.disconnect(); src.disconnect(); stream?.getTracks().forEach((t) => t.stop()); objectUrls.forEach((u) => URL.revokeObjectURL(u));
+      state.stopped = true; void wake?.release().catch(() => undefined); player.pause(); node.disconnect(); src.disconnect(); stream?.getTracks().forEach((t) => t.stop()); objectUrls.forEach((u) => URL.revokeObjectURL(u));
       const tail = enc.flush();
       if (tail.length) { const m = new Uint8Array(pendingBytes.length + tail.length); m.set(pendingBytes); m.set(tail, pendingBytes.length); pendingBytes = m; }
       takeFrames(framesPerSegment, true);

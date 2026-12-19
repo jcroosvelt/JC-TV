@@ -201,8 +201,8 @@ export default function Dashboard() {
       </section>}
 
       </>}
+      {can("media.write") && <div hidden={tab !== "medias"}><LiveAudioPanel api={api} run={run} /></div>}
       {tab === "medias" && <>
-      {can("media.write") && <LiveAudioPanel api={api} run={run} />}
       {can("media.write") && <MediaForm onCreate={(b) => run(() => api("/api/media", { method: "POST", body: JSON.stringify(b) }), "Média enregistré.")} />}
       {can("media.write") && <section className="card">
         <h2>Médias</h2>
