@@ -139,7 +139,7 @@ void dailyTests() {
     await t.pumpAndSettle();
     await t.tap(find.text('Prière').last);
     await t.pumpAndSettle();
-    expect(find.text('Prières catholiques'), findsOneWidget);
+    expect(find.text('Prières'), findsOneWidget);
     expect(find.text('Prières essentielles'), findsOneWidget);
     expect(find.text('Mariales'), findsOneWidget);
     expect(find.text('Texte saisi par l\'église.'), findsNothing);   // repliée
