@@ -131,3 +131,8 @@
 ## ADR-020 — Mot de passe oublié sans e-mail (2026-12-19)
 **Décision.** Tant qu'aucun fournisseur d'e-mails n'est choisi : le fidèle envoie une demande depuis l'app (réponse identique que le compte existe ou non), l'administrateur (`members.manage`) génère un lien à usage unique valable 24 h et le lui transmet par un autre canal. Le jeton n'est stocké que sous forme d'empreinte SHA-256 ; le lien utilise le fragment `#token=` ; la réinitialisation ferme toutes les sessions et lève le verrouillage. Garde-fous : jamais pour soi-même, jamais pour un compte ayant plus de droits que l'administrateur qui génère le lien. Limites : 3 demandes par heure et par e-mail, 10 par heure et par IP.
 **Risque accepté.** L'administrateur doit s'assurer de l'identité de la personne avant d'envoyer le lien (ingénierie sociale).
+
+## ADR-021 — Audio en direct maison, sans fournisseur externe (2026-12-19)
+**Décision.** Le navigateur de l'administrateur capte le micro, l'encode en MP3 (segments de ~6 s, lamejs) et les envoie à `/api/admin/live-audio/{id}/segment`. Le serveur les stocke brièvement (table `live_audio_segments`, purgée au-delà de 20 segments) et les republie en HLS « audio seul » (`/api/live-audio/{clé}/index.m3u8`). La diffusion crée une radio publiée ; l'app la joue avec le lecteur radio existant. Fin automatique après 2 min sans son.
+**Limites.** Délai d'écoute ~15-25 s ; adresse publique protégée seulement par une clé secrète dans l'URL ; onglet à garder ouvert ; charge Vercel/Neon et bande passante non mesurées (cache CDN prévu) ; pas de compteur d'auditeurs ; aucune vidéo.
+**Non vérifié.** Lecture sur un vrai téléphone (ExoPlayer), vrai micro, longue durée.

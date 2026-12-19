@@ -11,6 +11,7 @@
     "create-admin": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "next": "^15.1.0",
     "pg": "^8.13.0",
     "react": "^19.0.0",

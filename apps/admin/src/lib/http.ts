@@ -60,3 +60,10 @@ export function throttleIp(req: Request, action: string, max: number, windowMs: 
   const r = rateLimit(`ip:${action}:${clientIp(req)}`, max, windowMs);
   if (!r.ok) throw new AuthError(429, `Trop de tentatives. Réessayez dans ${r.retryAfterSec} s.`);
 }
+
+/** Envoi binaire (segment audio) : jeton Bearer, ou à défaut cookie + en-tête Origin obligatoire et identique à l'hôte (protection CSRF). */
+export function assertSameOriginBinary(req: Request) {
+  if (req.headers.get("authorization")) return;
+  const origin = req.headers.get("origin");
+  if (!origin || new URL(origin).host !== req.headers.get("host")) throw new AuthError(403, "Origine refusée.");
+}

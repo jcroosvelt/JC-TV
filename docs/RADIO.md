@@ -21,3 +21,8 @@ Tableau de bord → **Direct, radio et médias** → ajouter un média de type *
 - La radio consomme des données mobiles (environ 30 à 60 Mo par heure selon la qualité du flux).
 - **Pas encore vérifié sur un vrai téléphone** : service d'arrière-plan, notification, reprise après un appel ou une coupure réseau. Les tests automatiques utilisent un faux lecteur.
 - Seules les adresses `https://` sont acceptées (sécurité).
+
+## Diffuser en direct depuis le tableau de bord (sans Cloudflare)
+Onglet **Médias → Diffuser du son en direct** : titre, choix du micro, « Démarrer ». Le micro est envoyé par morceaux de 6 s au serveur, qui les publie comme radio. Les fidèles l'écoutent depuis la carte radio de l'accueil avec ~15-25 s de retard. « Terminer la diffusion » la masque. Gardez l'onglet ouvert. Limites : voir ADR-021 (non testé sur téléphone réel).
+
+**Lien YouTube ?** Extraire le son d'une vidéo YouTube pour le rediffuser n'est pas autorisé par les conditions de YouTube et n'est pas implémenté. Possible en règle : intégrer le lecteur YouTube officiel (son + image, au premier plan) ou ouvrir le lien.

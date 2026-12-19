@@ -4,6 +4,7 @@ import { api, css } from "../ui";
 import { ShopPanel } from "./shop-panel";
 import { PrayersPanel } from "./prayers-panel";
 import { MembersPanel } from "./members-panel";
+import { LiveAudioPanel } from "./live-audio-panel";
 
 type Me = { user: { displayName: string }; role: string; permissions: string[] };
 type Cfg = { name: string; theme: { primary?: string; secondary?: string }; languages: string[]; enabledModules: string[]; registrationOpen?: boolean };
@@ -200,6 +201,7 @@ export default function Dashboard() {
 
       </>}
       {tab === "medias" && <>
+      {can("media.write") && <LiveAudioPanel api={api} run={run} />}
       {can("media.write") && <MediaForm onCreate={(b) => run(() => api("/api/media", { method: "POST", body: JSON.stringify(b) }), "Média enregistré.")} />}
       {can("media.write") && <section className="card">
         <h2>Médias</h2>

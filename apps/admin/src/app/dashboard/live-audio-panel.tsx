@@ -1,0 +1,173 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+type Live = { id: string; mediaId: string; startedAt: string; lastSeq: number | null; lastSegmentAt: string | null } | null;
+type Api = <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
+type Job = { seq: number; ms: number; body: Blob };
+
+const SEGMENT_SECONDS = 6;
+const MIN_LAST_SEGMENT_SECONDS = 1;
+const KBPS = 64;
+
+const fmt = (s: number) => `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+/**
+ * Diffusion audio en direct depuis le navigateur : micro → MP3 (segments de ~6 s) → serveur → radio de l'application.
+ * Aucun service externe. Il faut garder cet onglet ouvert pendant toute la diffusion.
+ */
+export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise<unknown>, ok: string) => Promise<void> }) {
+  const [live, setLive] = useState<Live>(null);
+  const [capturing, setCapturing] = useState(false);
+  const [title, setTitle] = useState("Messe en direct");
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [deviceId, setDeviceId] = useState("");
+  const [muted, setMuted] = useState(false);
+  const [level, setLevel] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
+  const [sent, setSent] = useState(0);
+  const [pending, setPending] = useState(0);
+  const [problem, setProblem] = useState("");
+  const mutedRef = useRef(false);
+  const st = useRef<{ ctx: AudioContext; stream: MediaStream; node: ScriptProcessorNode; stopped: boolean; id: string } | null>(null);
+
+  const refresh = useCallback(async () => { setLive(await api<Live>("/api/admin/live-audio")); }, [api]);
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { mutedRef.current = muted; }, [muted]);
+  useEffect(() => {
+    if (!capturing) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    const t = setInterval(() => setElapsed((x) => x + 1), 1000);
+    return () => { window.removeEventListener("beforeunload", warn); clearInterval(t); };
+  }, [capturing]);
+  const listDevices = useCallback(async () => {
+    try { setDevices((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput")); } catch { /* sans micro */ }
+  }, []);
+  useEffect(() => { if (typeof navigator !== "undefined" && navigator.mediaDevices) void listDevices(); }, [listDevices]);
+
+  async function start() {
+    setProblem("");
+    if (!navigator.mediaDevices?.getUserMedia) { setProblem("Ce navigateur ne permet pas d'utiliser le micro (HTTPS requis)."); return; }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch { setProblem("Accès au micro refusé. Autorisez le micro pour ce site dans le navigateur, puis recommencez."); return; }
+    await listDevices();
+    let id = "";
+    try { id = (await api<{ id: string }>("/api/admin/live-audio", { method: "POST", body: JSON.stringify({ title }) })).id; }
+    catch (e) { stream.getTracks().forEach((t) => t.stop()); setProblem(e instanceof Error ? e.message : "Démarrage impossible."); return; }
+
+    const { Mp3Encoder } = await import("@breezystack/lamejs");
+    const ctx = new AudioContext();
+    const rate = ctx.sampleRate;
+    const src = ctx.createMediaStreamSource(stream);
+    const node = ctx.createScriptProcessor(4096, 1, 1);
+    const sink = ctx.createGain(); sink.gain.value = 0;                 // le micro n'est jamais renvoyé dans les haut-parleurs
+    src.connect(node); node.connect(sink); sink.connect(ctx.destination);
+    const state = { ctx, stream, node, stopped: false, id };
+    st.current = state;
+
+    const queue: Job[] = []; let seq = 0, uploading = false, failed = false;
+    let chunks: Int16Array[] = []; let samples = 0;
+    const pump = async () => {
+      if (uploading) return; uploading = true;
+      while (queue.length && !failed) {
+        const j = queue[0]!;
+        let ok = false;
+        for (let attempt = 0; attempt < 8 && !ok; attempt++) {
+          try {
+            const r = await fetch(`/api/admin/live-audio/${id}/segment?seq=${j.seq}&ms=${j.ms}`, { method: "POST", headers: { "content-type": "audio/mpeg" }, body: j.body });
+            if (r.ok) ok = true;
+            else if (r.status === 400 || r.status === 403 || r.status === 404 || r.status === 409) { failed = true; setProblem("Le serveur a refusé le son (la diffusion a peut-être été arrêtée ailleurs)."); break; }
+            else throw new Error(String(r.status));
+          } catch { await new Promise((res) => setTimeout(res, Math.min(8000, 700 * 2 ** attempt))); }
+        }
+        if (!ok && !failed) { failed = true; setProblem("Connexion perdue : le son n'arrive plus aux auditeurs. Vérifiez internet puis arrêtez et relancez la diffusion."); }
+        queue.shift(); if (ok) setSent((x) => x + 1);
+        setPending(queue.length);
+      }
+      uploading = false;
+    };
+    const flush = (final: boolean) => {
+      if (!samples || (final && samples < rate * MIN_LAST_SEGMENT_SECONDS)) { chunks = []; samples = 0; return; }
+      const enc = new Mp3Encoder(1, rate, KBPS);
+      const parts: Uint8Array[] = [];
+      for (const c of chunks) for (let o = 0; o < c.length; o += 1152) { const b = enc.encodeBuffer(c.subarray(o, o + 1152)); if (b.length) parts.push(new Uint8Array(b)); }
+      const tail = enc.flush(); if (tail.length) parts.push(new Uint8Array(tail));
+      const ms = Math.round((samples / rate) * 1000);
+      chunks = []; samples = 0;
+      queue.push({ seq: seq++, ms, body: new Blob(parts as BlobPart[], { type: "audio/mpeg" }) });
+      setPending(queue.length); void pump();
+    };
+    node.onaudioprocess = (e) => {
+      if (state.stopped) return;
+      const inp = e.inputBuffer.getChannelData(0);
+      const out = new Int16Array(inp.length);
+      let peak = 0;
+      for (let i = 0; i < inp.length; i++) {
+        const v = mutedRef.current ? 0 : Math.max(-1, Math.min(1, inp[i]!));
+        peak = Math.max(peak, Math.abs(v));
+        out[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+      }
+      setLevel(peak);
+      chunks.push(out); samples += out.length;
+      if (samples >= rate * SEGMENT_SECONDS) flush(false);
+    };
+    (state as typeof state & { finish?: () => Promise<void> }).finish = async () => {
+      state.stopped = true; node.disconnect(); src.disconnect(); stream.getTracks().forEach((t) => t.stop());
+      flush(true);
+      for (let i = 0; i < 600 && (queue.length || uploading) && !failed; i++) await new Promise((res) => setTimeout(res, 300));
+      await ctx.close().catch(() => undefined);
+    };
+    setElapsed(0); setSent(0); setPending(0); setMuted(false); setCapturing(true); await refresh();
+  }
+
+  async function stop() {
+    const s = st.current as (typeof st.current & { finish?: () => Promise<void> }) | null;
+    await run(async () => {
+      if (s?.finish) await s.finish();
+      const id = s?.id ?? live?.id;
+      if (id) await api(`/api/admin/live-audio/${id}/stop`, { method: "POST", body: "{}" });
+      st.current = null; setCapturing(false); setLevel(0); await refresh();
+    }, "Diffusion terminée.");
+  }
+
+  return (
+    <section className="card" aria-labelledby="live-audio-title">
+      <h2 id="live-audio-title">Diffuser du son en direct</h2>
+      {!capturing && !live && (
+        <>
+          <p className="muted">Votre micro est envoyé directement à la radio de l&apos;application, sans service externe. Gardez cet onglet ouvert pendant toute la diffusion. Délai d&apos;écoute : environ 15 à 25 secondes.</p>
+          <label>Titre de la diffusion<input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label>Micro
+            <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
+              <option value="">Micro par défaut</option>
+              {devices.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Micro ${i + 1}`}</option>)}
+            </select>
+          </label>
+          <div className="actions"><button className="btn" disabled={!title.trim()} onClick={() => void start()}>Démarrer la diffusion</button></div>
+        </>
+      )}
+      {capturing && (
+        <>
+          <p><strong>EN DIRECT</strong> — {fmt(elapsed)} · {sent} segment(s) envoyé(s){pending > 1 ? ` · ${pending} en attente` : ""}</p>
+          <div role="meter" aria-label="Niveau du micro" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)} style={{ height: 12, background: "#e5e7eb", borderRadius: 6, overflow: "hidden" }}>
+            <div style={{ width: `${Math.min(100, Math.round(level * 100))}%`, height: "100%", background: level > 0.95 ? "#dc2626" : "#16a34a", transition: "width .1s" }} />
+          </div>
+          {!muted && level < 0.01 && elapsed > 5 && <p className="muted">Aucun son détecté : vérifiez le micro choisi et le volume.</p>}
+          <div className="actions">
+            <button className="btn btn-ghost" onClick={() => setMuted((m) => !m)}>{muted ? "Réactiver le micro" : "Couper le micro (silence)"}</button>
+            <button className="btn btn-danger" onClick={() => void stop()}>Terminer la diffusion</button>
+          </div>
+        </>
+      )}
+      {!capturing && live && (
+        <>
+          <p className="alert" role="status">Une diffusion est marquée « en cours » mais ce navigateur n&apos;envoie plus de son (onglet fermé ?). Elle se clôture seule après 2 minutes sans son, ou vous pouvez la terminer maintenant.</p>
+          <div className="actions"><button className="btn btn-danger" onClick={() => void stop()}>Terminer la diffusion</button></div>
+        </>
+      )}
+      {problem && <p className="alert" role="alert">{problem}</p>}
+    </section>
+  );
+}
