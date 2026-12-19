@@ -23,6 +23,28 @@ Future<String?> guarded(BuildContext context, Future<dynamic> Function() call) a
   }
 }
 
+/// Liens vers les pages légales publiques de l'église (confidentialité, conditions, suppression de compte).
+class LegalLinks extends StatelessWidget {
+  const LegalLinks({super.key, this.withDeletion = false});
+  final bool withDeletion;
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<AppState>();
+    final t = Strings(s.lang);
+    final base = s.api.baseUrl;
+    Widget link(String label, String path) => TextButton(
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), visualDensity: VisualDensity.compact),
+          onPressed: () => openExternalLink(Uri.parse(base).resolve(path)),
+          child: Text(label),
+        );
+    return Wrap(children: [
+      link(t('privacyPolicy'), '/confidentialite'),
+      link(t('termsOfUse'), '/conditions'),
+      if (withDeletion) link(t('deletionInfo'), '/suppression-compte'),
+    ]);
+  }
+}
+
 void _toast(BuildContext c, String m) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
 
 /* ---------- Demandes de prière : petit réseau communautaire (mur visible de tous les membres connectés) ---------- */
@@ -552,6 +574,7 @@ class _ProfilePageState extends State<ProfilePage> {
       const Divider(height: 32),
       Text(t('privacy'), style: th.titleLarge),
       const SizedBox(height: 8),
+      const LegalLinks(withDeletion: true),
       OutlinedButton(
         onPressed: () async {
           String? text;

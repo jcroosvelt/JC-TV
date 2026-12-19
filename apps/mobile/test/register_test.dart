@@ -26,6 +26,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Créer un compte'));
     await t.pumpAndSettle();
+    expect(find.text('Politique de confidentialité'), findsOneWidget);   // liens légaux avant d'accepter
+    expect(find.text('Conditions d\'utilisation'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Créer un compte'));
     await t.pumpAndSettle();
     expect(find.text('Champ obligatoire'), findsWidgets);

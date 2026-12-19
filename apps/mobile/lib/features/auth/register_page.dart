@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
+import '../member/member_pages.dart' show LegalLinks;
 
 /// Inscription libre d'un fidèle. Le rôle est toujours « membre » (décidé par le serveur).
 class RegisterPage extends StatefulWidget {
@@ -69,6 +70,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   TextFormField(controller: _pw2, obscureText: true, decoration: InputDecoration(labelText: t('confirmPassword'), border: const OutlineInputBorder()), validator: (v) => v != _pw.text ? t('passwordsDiffer') : null),
                   const SizedBox(height: 8),
                   CheckboxListTile(contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, value: _terms, onChanged: (v) => setState(() => _terms = v ?? false), title: Text(t('acceptTerms'))),
+                  const Align(alignment: Alignment.centerLeft, child: LegalLinks()),
                   if (_termsError && !_terms) Text(t('termsRequired'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
                   const SizedBox(height: 24),

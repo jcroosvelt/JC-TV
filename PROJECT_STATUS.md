@@ -1,7 +1,7 @@
 # État du projet
 
-**Dernière mise à jour :** 2026-12-17
-**Phase :** Lot 12 — Boutique, dons et paiements manuels (livré, à valider)
+**Dernière mise à jour :** 2026-12-19
+**Phase :** Lot 15 — Préproduction et publication (en cours) ; production en ligne pour Saint Jude De Meyotte
 
 ## Lots
 | Lot | Intitulé | État |
@@ -26,7 +26,8 @@
 | 13 | Mode hors ligne : cache de contenus autorisés, indicateurs de fraîcheur, actions sensibles réservées au réseau | Livré : 7 tests Flutter. Non fait : cache de la Bible déjà embarquée (inutile), file d'actions différées (volontairement absente, ADR-017), cache des groupes, essai sur appareil réel (voir ADR-017) |
 | 9C | Radio en arrière-plan (service de premier plan, notification), bouton radio sur l'accueil | Livré (tests avec faux moteur ; essai sur appareil réel à faire) |
 | 14 | Durcissement et tests | Livré en partie : audit d'isolation automatique, index (0012 appliquée sur Neon), CSP/HSTS, dépendances sans alerte, tests d'accessibilité, sauvegarde/restauration testée en local. Non fait : limitation par IP, test de charge, TalkBack réel, restauration sur Neon (voir docs/SECURITY.md) |
-| 15 | Préproduction et publication | À faire |
+| 12D | Mur de prière communautaire (pseudo, commentaires, « Je vais prier pour vous »), bibliothèque de prières administrable (33 prières importées) | Livré (migrations 0015, 0016) |
+| 15 | Préproduction et publication | **En cours** : CI au vert, production en ligne, pages légales publiques et suppression de compte livrées ; reste clé de signature, compte Play, Firebase, essais sur téléphone (docs/RELEASE.md) |
 
 ## Décisions confirmées
 - Une application par église, code commun réutilisable (ADR-001).

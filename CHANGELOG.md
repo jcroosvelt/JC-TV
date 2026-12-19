@@ -5,6 +5,7 @@
 - Tableau de bord mobile : le menu latéral défile (« Réglages » n’était plus accessible) et la page derrière ne bouge plus quand le menu est ouvert.
 
 ### Ajouté
+- Lot 15 (début) : pages publiques `/confidentialite`, `/conditions`, `/suppression-compte` (nom et contact de l’église), liens depuis l’inscription et le Profil, suppression de compte qui efface aussi commentaires et soutiens de prière ; docs/RELEASE.md.
 - 33 prières importées pour Saint Jude De Meyotte depuis les documents fournis (livret de prières + extrait de « Les Grandes Prières de l’Église », doublons écartés, textes liturgiques © AELF), toutes modifiables dans le tableau de bord ; les catégories s’affichent dans l’ordre voulu.
 - Page « Prière » : prière du jour puis bibliothèque de prières catholiques par catégorie ; l’administration ajoute, modifie, masque, supprime et importe en masse (« # Titre ») ses prières depuis le tableau de bord (aucun texte fourni par défaut) ; migration 0016 ; +4 tests serveur, +1 mobile.
 - Demandes de prière en petit réseau communautaire : visibles de tous les membres connectés (publication immédiate, le personnel peut retirer une demande), bouton « Je vais prier pour vous », commentaires, pseudo par église (Profil), demande réservée au personnel possible en décochant le partage ; tuile renommée « Demande de prière » ; migration 0015 ; +3 tests serveur, +1 mobile.

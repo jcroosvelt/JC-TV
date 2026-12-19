@@ -239,9 +239,11 @@ describe("suppression de compte", () => {
   it("exécution : données effacées, appartenance retirée, identité anonymisée, sessions fermées, audit conservé", async () => {
     await createPrayerRequest(other, { body: "À effacer" });
     await createPastoralRequest(other, { kind: "other", subject: "À effacer" });
+    const pub = (await owner.query("SELECT id FROM prayer_requests WHERE user_id=$1 AND share_public LIMIT 1", [member.userId])).rows[0].id;   // publique, d'un autre membre
+    await addPrayerComment(other, pub, { body: "Commentaire à effacer" }); await setPrayerSupport(other, pub, { on: true });
     const out = await processDeletion(admin, did, "process");
     expect(out).toMatchObject({ status: "processed", anonymized: true });
-    for (const t of ["prayer_requests", "pastoral_requests", "memberships", "consent_records"])
+    for (const t of ["prayer_requests", "pastoral_requests", "memberships", "consent_records", "prayer_comments", "prayer_support"])
       expect((await owner.query(`SELECT count(*)::int n FROM ${t} WHERE user_id=$1`, [other.userId])).rows[0].n).toBe(0);
     const u = (await owner.query("SELECT email, display_name, password_hash, archived_at FROM users WHERE id=$1", [other.userId])).rows[0];
     expect(u.display_name).toBe("Ancien membre"); expect(u.email).toMatch(/^supprime-.*@invalid\.local$/); expect(u.password_hash).toBeNull(); expect(u.archived_at).not.toBeNull();
