@@ -71,6 +71,9 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
       case 'GET /api/me/deletion': return j(null as dynamic);
       case 'POST /api/me/deletion': return j({'id': 'd1', 'status': 'pending'}, 201);
       case 'GET /api/me/export': return j({'profile': {'email': 'a@b.c'}, 'prayerRequests': []});
+      case 'POST /api/auth/forgot':
+        sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return j({'ok': true});
       case 'PUT /api/me/avatar':
         sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
         return j({'avatar': (jsonDecode(req.body) as Map)['image']});

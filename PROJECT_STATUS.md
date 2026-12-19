@@ -29,6 +29,7 @@
 | 12D | Mur de prière communautaire (pseudo, commentaires, « Je vais prier pour vous »), bibliothèque de prières administrable (33 prières importées) | Livré (migrations 0015, 0016) |
 | 16 | Équipe et membres : liste, recherche, changement de rôle, suspension/rétablissement (sessions fermées), garde-fous anti-élévation de privilèges, journal d'audit | Livré (4 tests serveur ; aucune migration). Invitations par e-mail toujours en attente du fournisseur d'e-mails |
 | 17 | Limitation par adresse IP : connexion 30/min, inscription 10/10 min, acceptation d'invitation 10/10 min (en plus du verrouillage par compte) | Livré (2 tests). Compteur par instance serverless : limite globale à régler dans le pare-feu Vercel (docs/DEPLOYMENT.md) |
+| 18 | Mot de passe oublié (demande à l'administrateur, lien à usage unique 24 h), bouton radio toujours visible sur l'accueil, architecture vidéo/direct (contrat fournisseur, faux fournisseur, adaptateur Cloudflare non vérifié) | Livré : migration 0018, 8 tests serveur, 2 tests Flutter ; vidéo : architecture seulement (docs/VIDEO.md, ADR-019) |
 | 15 | Préproduction et publication | **En cours** : CI au vert, production en ligne, pages légales publiques et suppression de compte livrées ; reste clé de signature, compte Play, Firebase, essais sur téléphone (docs/RELEASE.md) |
 
 ## Décisions confirmées

@@ -35,6 +35,39 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void dispose() { _email.dispose(); _password.dispose(); super.dispose(); }
 
+  /// « Mot de passe oublié » : la demande part à l'administrateur de l'église, qui envoie ensuite un lien au fidèle.
+  Future<void> _forgot() async {
+    final s = context.read<AppState>();
+    final t = Strings(s.lang);
+    final c = TextEditingController(text: _email.text.trim());
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(t('forgotPassword')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(t('forgotExplain')),
+          const SizedBox(height: 12),
+          TextField(controller: c, keyboardType: TextInputType.emailAddress, autofocus: true, decoration: InputDecoration(labelText: t('email'), border: const OutlineInputBorder())),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text(t('cancel'))),
+          FilledButton(onPressed: () => Navigator.of(d).pop(true), child: Text(t('forgotSend'))),
+        ],
+      ),
+    );
+    final email = c.text.trim();
+    if (send != true || email.isEmpty || !mounted) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await s.api.call('POST', '/api/auth/forgot', {'email': email});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('forgotSent'))));
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.isNetwork ? t('networkError') : e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
@@ -79,6 +112,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 24),
                   FilledButton(onPressed: _busy ? null : _submit, child: Text(t('signIn'))),
+                  TextButton(onPressed: _busy ? null : _forgot, child: Text(t('forgotPassword'))),
                   if (s.config.registrationOpen)
                     TextButton(
                       onPressed: _busy ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RegisterPage())),

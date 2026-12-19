@@ -47,7 +47,21 @@ class RadioCard extends StatelessWidget {
     final r = context.watch<RadioController>();
     final t = Strings(s.lang);
     final items = [for (final x in s.media) if (x['kind'] == 'radio') x];
-    if (items.isEmpty) return const SizedBox.shrink();
+    if (items.isEmpty) {
+      // Le bouton radio est toujours visible ; tant qu'aucun flux n'est publié par l'église, il annonce « bientôt disponible ».
+      final c = Theme.of(context).colorScheme;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 22),
+        child: Card(
+          child: ListTile(
+            leading: Container(width: 44, height: 44, decoration: BoxDecoration(color: c.primaryContainer, borderRadius: BorderRadius.circular(14)), child: Icon(Icons.radio_rounded, color: c.onPrimaryContainer)),
+            title: Text(t('radioSoon'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(t('radioSoonSub')),
+            onTap: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('comingSoon')))),
+          ),
+        ),
+      );
+    }
     final item = r.current != null && items.any(r.isCurrent) ? r.current! : items.first;
     final on = r.isCurrent(item) && r.isPlaying;
     final c = Theme.of(context).colorScheme;

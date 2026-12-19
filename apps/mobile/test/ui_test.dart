@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/widgets.dart' show Size;
-import 'package:material_ui/material_ui.dart' show TextFormField;
+import 'package:material_ui/material_ui.dart' show TextFormField, TextField;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jc_church_app/core/app_state.dart';
 import 'package:jc_church_app/main.dart';
@@ -20,6 +20,21 @@ void main() {
     await boot(t);
     expect(find.text('Église Test'), findsOneWidget);
     expect(find.text('Se connecter'), findsOneWidget);
+  });
+
+  testWidgets('mot de passe oublié : la demande part à l\'administrateur avec l\'e-mail saisi', (t) async {
+    final sent = <Map<String, dynamic>>[];
+    final s = makeState(server: fakeServer(sent: sent));
+    await t.pumpWidget(ChurchApp(state: s));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Mot de passe oublié ?'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('transmise à l\'administrateur'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, 'marie@test.fr');
+    await t.tap(find.text('Envoyer la demande'));
+    await t.pumpAndSettle();
+    expect(sent.last, {'email': 'marie@test.fr'});
+    expect(find.textContaining('Demande transmise'), findsOneWidget);
   });
 
   testWidgets('champs obligatoires validés', (t) async {
@@ -110,6 +125,9 @@ void dailyTests() {
   });
 
   testWidgets('navigation vers un jour sans lecture : message explicite', (t) async {
+    t.view.physicalSize = const Size(800, 3000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     final s = await boot(t, cfg: readingCfg());
     await s.signIn('a@b.c', 'bon-mot-de-passe');
     await t.pumpAndSettle();

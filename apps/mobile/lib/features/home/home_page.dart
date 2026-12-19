@@ -178,7 +178,7 @@ class _HomePageState extends State<HomePage> {
             }),
             const SizedBox(height: 22),
           ],
-          if (m.contains('radio')) const RadioCard(),
+          const RadioCard(),
           if (upcoming.isNotEmpty) ...[
             _SectionTitle(
               t('nextEvent'),

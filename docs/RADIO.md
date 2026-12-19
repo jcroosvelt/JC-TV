@@ -1,0 +1,23 @@
+# La radio de l'église — comment ça marche (version simple)
+
+## En une phrase
+L'app **écoute** une radio qui existe déjà sur internet ; elle ne fabrique pas la radio. L'église doit donc avoir un « flux radio » (une adresse internet qui diffuse le son en continu).
+
+## Les trois éléments
+1. **La source du son** : un ordinateur ou un téléphone de l'église avec un logiciel d'émission (par exemple BUTT ou Mixxx, gratuits), ou un enregistrement qui tourne en boucle.
+2. **Le serveur radio** : un service qui reçoit ce son et le rediffuse à tout le monde (Icecast, Shoutcast, AzuraCast, ou un service d'hébergement de radio en ligne). C'est lui qui donne l'adresse du flux, de la forme `https://…/stream` (MP3 ou AAC). Ce service est externe à l'app et peut être payant : **tarifs non vérifiés**, à comparer avant de choisir.
+3. **L'app et le tableau de bord** (ce que nous avons construit) : l'administrateur colle l'adresse du flux, l'app la joue.
+
+## Ce que fait l'administrateur (une seule fois)
+Tableau de bord → **Direct, radio et médias** → ajouter un média de type **radio** → un titre (ex. « Radio Saint Jude »), l'adresse du flux en `https://`, publier. C'est tout : le bouton radio de l'accueil se met à jour tout seul.
+
+## Ce que voit le fidèle
+- Sur l'accueil, une carte **Radio** avec un bouton lecture/pause. Tant qu'aucune radio n'est publiée, la carte affiche « Bientôt disponible ».
+- Le son continue **écran verrouillé** et quand l'app est en arrière-plan, avec les commandes dans la notification Android.
+- Une barre de lecture reste visible sur tous les onglets tant que la radio joue ou est en pause. La radio s'arrête à la déconnexion.
+
+## Limites honnêtes
+- Si le serveur radio est arrêté, l'app ne peut rien jouer : le problème est alors chez le serveur, pas dans l'app.
+- La radio consomme des données mobiles (environ 30 à 60 Mo par heure selon la qualité du flux).
+- **Pas encore vérifié sur un vrai téléphone** : service d'arrière-plan, notification, reprise après un appel ou une coupure réseau. Les tests automatiques utilisent un faux lecteur.
+- Seules les adresses `https://` sont acceptées (sécurité).

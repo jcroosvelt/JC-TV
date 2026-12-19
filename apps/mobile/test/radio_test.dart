@@ -91,7 +91,7 @@ void main() {
     expect(find.byTooltip('Arrêter la radio'), findsNothing);
   });
 
-  testWidgets('sans module radio : pas de bouton radio sur l\'accueil', (t) async {
+  testWidgets('le bouton radio de l\'accueil est visible même sans module radio', (t) async {
     t.view.physicalSize = const Size(800, 2400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -100,7 +100,7 @@ void main() {
     await t.pumpAndSettle();
     await s.signIn('a@b.c', 'bon-mot-de-passe');
     await t.pumpAndSettle();
-    expect(find.byTooltip('Écouter la radio'), findsNothing);
+    expect(find.byTooltip('Écouter la radio'), findsOneWidget);
   });
 
   testWidgets('déconnexion : la radio s\'arrête', (t) async {

@@ -123,3 +123,11 @@
 **Coût.** APK 32,9 Mo (31,6 avant les lots 12–13 ; +1,3 Mo pour `url_launcher`, `just_audio` et le service). La cible d'environ 30 Mo est dépassée de 2,9 Mo ; une réduction (images, polices, ABI séparées) est à traiter au Lot 14.
 **Non vérifié.** Lecture réelle sur téléphone (service de premier plan, notification, reprise après appel ou coupure réseau) : les tests utilisent un faux moteur. À essayer sur un Android réel avant publication. Android 14+ exige l'autorisation de service de premier plan « média », déclarée dans le manifeste ; Android 13+ demande aussi l'autorisation de notifications pour afficher les commandes (non demandée par l'app à ce jour : à ajouter avec les notifications push).
 
+
+## ADR-019 — Vidéo téléversée et direct caméra : architecture (2026-12-19)
+**Décision.** Un contrat `VideoProvider` (envoi direct navigateur → fournisseur, état/HLS, suppression, entrée de direct) avec un faux fournisseur pour les tests et un adaptateur Cloudflare Stream **non vérifié**. Le fichier ne transite jamais par Vercel ; aucune clé n'est exposée aux navigateurs ni à l'app ; fonction désactivée sans configuration. Détails : docs/VIDEO.md.
+**Non fait.** Compte fournisseur, tarifs vérifiés, budget, migration, routes et écran d'envoi : en attente de la décision du propriétaire.
+
+## ADR-020 — Mot de passe oublié sans e-mail (2026-12-19)
+**Décision.** Tant qu'aucun fournisseur d'e-mails n'est choisi : le fidèle envoie une demande depuis l'app (réponse identique que le compte existe ou non), l'administrateur (`members.manage`) génère un lien à usage unique valable 24 h et le lui transmet par un autre canal. Le jeton n'est stocké que sous forme d'empreinte SHA-256 ; le lien utilise le fragment `#token=` ; la réinitialisation ferme toutes les sessions et lève le verrouillage. Garde-fous : jamais pour soi-même, jamais pour un compte ayant plus de droits que l'administrateur qui génère le lien. Limites : 3 demandes par heure et par e-mail, 10 par heure et par IP.
+**Risque accepté.** L'administrateur doit s'assurer de l'identité de la personne avant d'envoyer le lien (ingénierie sociale).
