@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Non publié]
+### Corrigé
+- Tableau de bord mobile : le menu latéral défile (« Réglages » n’était plus accessible) et la page derrière ne bouge plus quand le menu est ouvert.
+
 ### Ajouté
 - Lectures AELF structurées sur 7 jours à venir : Première lecture, Psaume, Évangile (+ Deuxième lecture les dimanches et fêtes), contexte liturgique (ex. « lundi, 2e semaine du Temps ordinaire, Année B, vert »), bouton « Synchroniser maintenant » / « Tout réimporter » dans le tableau de bord (`POST /api/admin/daily/sync`), onglet Lectures de l'app refait ; migration 0014.
 - Radio en arrière-plan (ADR-018) : lecture continue écran verrouillé avec commandes dans la notification, bouton radio sur l'accueil, barre de lecture sur tous les onglets ; 7 tests Flutter. APK 32,9 Mo.
