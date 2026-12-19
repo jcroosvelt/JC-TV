@@ -70,7 +70,15 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
       case 'POST /api/me/password':
         final b = jsonDecode(req.body) as Map;
         return (b['next'] as String).length < 8 ? j({'error': 'Mot de passe : 8 caractères minimum.'}, 400) : j({'revokedSessions': 1});
-      case 'GET /api/prayer-requests/wall': return j([{'id': 'w1', 'body': 'Pour la paix', 'category': 'family'}]);
+      case 'GET /api/prayer-requests/wall':
+        return j([{'id': 'w1', 'body': 'Pour la paix', 'category': 'family', 'createdAt': '2026-12-18T10:00:00Z', 'author': 'Marie-Jeanne', 'mine': false, 'supportCount': 2, 'supported': false, 'commentCount': 1}]);
+      case 'POST /api/prayer-requests/w1/support':
+        sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return j({'supportCount': 3, 'supported': true});
+      case 'GET /api/prayer-requests/w1/comments': return j([{'id': 'c1', 'body': 'Courage !', 'createdAt': '2026-12-18T11:00:00Z', 'author': 'Jean', 'mine': false}]);
+      case 'POST /api/prayer-requests/w1/comments':
+        sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return j({'id': 'c2', 'body': 'Je prie pour vous', 'createdAt': '2026-12-18T12:00:00Z', 'author': 'Moi', 'mine': true}, 201);
       case 'POST /api/prayer-requests':
         sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
         return j({'id': 'p1'}, 201);

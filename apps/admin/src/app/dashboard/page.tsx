@@ -283,11 +283,11 @@ export default function Dashboard() {
         {box.prayer.map((p) => (
           <div key={p.id} className="row">
             <div style={{ whiteSpace: "pre-wrap" }}>{p.body}</div>
-            <div className="muted">{p.displayName} — {p.sharePublic ? `partage public demandé (${p.moderation === "approved" ? "affichée" : p.moderation === "rejected" ? "refusée" : "à valider"})` : "privée"}</div>
+            <div className="muted">{p.displayName} — {p.sharePublic ? `sur le mur de prière (${p.moderation === "approved" ? "visible" : "retirée"})` : "privée"}</div>
             <div className="actions">
               {p.status === "new" && <button className="btn btn-ghost btn-sm" onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ status: "prayed" }) }), "Marquée priée.")}>Priée</button>}
-              {p.sharePublic && p.moderation === "pending" && <button className="btn btn-ghost btn-sm" onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ moderation: "approved" }) }), "Affichée sur le mur.")}>Approuver pour le mur (anonyme)</button>}
-              {p.sharePublic && p.moderation === "pending" && <button className="btn btn-ghost btn-sm" onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ moderation: "rejected" }) }), "Refusée.")}>Refuser</button>}
+              {p.sharePublic && p.moderation === "approved" && <button className="btn btn-ghost btn-sm" onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ moderation: "rejected" }) }), "Retirée du mur.")}>Retirer du mur</button>}
+              {p.sharePublic && p.moderation === "rejected" && <button className="btn btn-ghost btn-sm" onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ moderation: "approved" }) }), "Remise sur le mur.")}>Remettre sur le mur</button>}
               <button className="btn btn-ghost btn-sm" onClick={() => run(() => api(`/api/prayer-requests/${p.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) }), "Archivée.")}>Archiver</button>
             </div>
           </div>

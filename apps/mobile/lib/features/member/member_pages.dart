@@ -25,7 +25,7 @@ Future<String?> guarded(BuildContext context, Future<dynamic> Function() call) a
 
 void _toast(BuildContext c, String m) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
 
-/* ---------- Intention de prière + mur de prière ---------- */
+/* ---------- Demandes de prière : petit réseau communautaire (mur visible de tous les membres connectés) ---------- */
 class PrayerRequestPage extends StatefulWidget {
   const PrayerRequestPage({super.key});
   @override
@@ -35,7 +35,7 @@ class PrayerRequestPage extends StatefulWidget {
 class _PrayerRequestPageState extends State<PrayerRequestPage> {
   final _text = TextEditingController();
   String _category = 'general';
-  bool _share = false, _busy = false;
+  bool _share = true, _busy = false, _loading = true;
   String? _error;
   List<Map<String, dynamic>> _wall = [];
 
@@ -45,12 +45,19 @@ class _PrayerRequestPageState extends State<PrayerRequestPage> {
     _loadWall();
   }
 
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadWall() async {
     final s = context.read<AppState>();
     try {
       final w = await s.api.call('GET', '/api/prayer-requests/wall') as List;
       if (mounted) setState(() => _wall = w.cast<Map<String, dynamic>>());
     } catch (_) {/* le mur est facultatif */}
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _send() async {
@@ -68,12 +75,36 @@ class _PrayerRequestPageState extends State<PrayerRequestPage> {
     setState(() {
       _busy = false;
       _error = err;
-      if (err == null) {
-        _text.clear();
-        _share = false;
-      }
+      if (err == null) _text.clear();
     });
-    if (err == null) _toast(context, t('sent'));
+    if (err == null) {
+      _toast(context, t('sent'));
+      await _loadWall();
+    }
+  }
+
+  Future<void> _support(Map<String, dynamic> w) async {
+    final on = !(w['supported'] as bool);
+    final before = Map<String, dynamic>.from(w);
+    setState(() {
+      w['supported'] = on;
+      w['supportCount'] = (w['supportCount'] as int) + (on ? 1 : -1);
+    });
+    try {
+      final r = await context.read<AppState>().api.call('POST', '/api/prayer-requests/${w['id']}/support', {'on': on}) as Map;
+      if (mounted) setState(() => w['supportCount'] = r['supportCount']);
+    } catch (_) {
+      if (mounted) setState(() => w.addAll(before));
+    }
+  }
+
+  void _comments(Map<String, dynamic> w) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => ChangeNotifierProvider.value(value: context.read<AppState>(), child: _CommentsSheet(item: w, onChanged: () => setState(() {}))),
+    );
   }
 
   @override
@@ -81,28 +112,187 @@ class _PrayerRequestPageState extends State<PrayerRequestPage> {
     final t = Strings(context.watch<AppState>().lang);
     final th = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(t('sendPrayer'))),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text(t('prayerPrivacy'), style: th.bodySmall),
-        const SizedBox(height: 12),
-        TextField(controller: _text, maxLines: 5, maxLength: 2000, decoration: InputDecoration(labelText: t('prayerText'), border: const OutlineInputBorder())),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: _category,
-          decoration: InputDecoration(labelText: t('category'), border: const OutlineInputBorder()),
-          items: [for (final c in const ['general', 'healing', 'family', 'thanksgiving', 'other']) DropdownMenuItem(value: c, child: Text(t('c_$c')))],
-          onChanged: (v) => setState(() => _category = v ?? 'general'),
-        ),
-        CheckboxListTile(contentPadding: EdgeInsets.zero, value: _share, onChanged: (v) => setState(() => _share = v ?? false), title: Text(t('shareWall'))),
-        if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        const SizedBox(height: 8),
-        FilledButton(onPressed: _busy ? null : _send, child: Text(t('send'))),
-        const SizedBox(height: 24),
-        Text(t('prayerWall'), style: th.titleLarge),
-        const SizedBox(height: 8),
-        if (_wall.isEmpty) Text(t('noWall')),
-        for (final w in _wall) Card(child: ListTile(title: Text(w['body'] as String), subtitle: Text(t('c_${w['category']}')))),
-      ]),
+      appBar: AppBar(title: Text(t('prayerRequest'))),
+      body: RefreshIndicator(
+        onRefresh: _loadWall,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Text(t('prayerPrivacy'), style: th.bodySmall),
+          const SizedBox(height: 12),
+          TextField(controller: _text, maxLines: 4, maxLength: 2000, decoration: InputDecoration(labelText: t('prayerText'), border: const OutlineInputBorder())),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: _category,
+            decoration: InputDecoration(labelText: t('category'), border: const OutlineInputBorder()),
+            items: [for (final c in const ['general', 'healing', 'family', 'thanksgiving', 'other']) DropdownMenuItem(value: c, child: Text(t('c_$c')))],
+            onChanged: (v) => setState(() => _category = v ?? 'general'),
+          ),
+          CheckboxListTile(contentPadding: EdgeInsets.zero, value: _share, onChanged: (v) => setState(() => _share = v ?? true), title: Text(t('shareWall'))),
+          if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: _busy ? null : _send, child: Text(t('send'))),
+          const SizedBox(height: 24),
+          Text(t('prayerWall'), style: th.titleLarge),
+          const SizedBox(height: 8),
+          if (_loading) const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator())),
+          if (!_loading && _wall.isEmpty) Text(t('noWall')),
+          for (final w in _wall) _WallCard(item: w, onSupport: () => _support(w), onComments: () => _comments(w)),
+        ]),
+      ),
+    );
+  }
+}
+
+String _initial(String n) => n.isEmpty ? '?' : n.characters.first.toUpperCase();
+
+class _WallCard extends StatelessWidget {
+  const _WallCard({required this.item, required this.onSupport, required this.onComments});
+  final Map<String, dynamic> item;
+  final VoidCallback onSupport, onComments;
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings(context.watch<AppState>().lang);
+    final th = Theme.of(context);
+    final author = (item['author'] as String?) ?? '';
+    final supported = item['supported'] as bool;
+    final n = item['supportCount'] as int, c = item['commentCount'] as int;
+    final date = (item['createdAt'] as String).substring(0, 10);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            CircleAvatar(radius: 18, backgroundColor: th.colorScheme.primaryContainer, child: Text(_initial(author), style: TextStyle(color: th.colorScheme.onPrimaryContainer, fontWeight: FontWeight.w700))),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(author, style: th.textTheme.titleSmall),
+              Text('${t('c_${item['category']}')} · $date', style: th.textTheme.bodySmall),
+            ])),
+          ]),
+          const SizedBox(height: 10),
+          Text(item['body'] as String),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            supported
+                ? FilledButton.tonalIcon(onPressed: onSupport, icon: const Icon(Icons.favorite, size: 18), label: Text(n > 0 ? '${t('iPray')} · $n' : t('iPray')))
+                : OutlinedButton.icon(onPressed: onSupport, icon: const Icon(Icons.favorite_border, size: 18), label: Text(n > 0 ? '${t('iPray')} · $n' : t('iPray'))),
+            TextButton.icon(onPressed: onComments, icon: const Icon(Icons.chat_bubble_outline, size: 18), label: Text(c > 0 ? '${t('comments')} ($c)' : t('comment'))),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class _CommentsSheet extends StatefulWidget {
+  const _CommentsSheet({required this.item, required this.onChanged});
+  final Map<String, dynamic> item;
+  final VoidCallback onChanged;
+  @override
+  State<_CommentsSheet> createState() => _CommentsSheetState();
+}
+
+class _CommentsSheetState extends State<_CommentsSheet> {
+  final _c = TextEditingController();
+  List<Map<String, dynamic>> _list = [];
+  bool _loading = true, _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  String get _base => '/api/prayer-requests/${widget.item['id']}/comments';
+
+  Future<void> _load() async {
+    try {
+      final r = await context.read<AppState>().api.call('GET', _base) as List;
+      if (mounted) setState(() => _list = r.cast<Map<String, dynamic>>());
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _post() async {
+    final body = _c.text.trim();
+    if (body.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final err = await guarded(context, () async {
+      final r = await context.read<AppState>().api.call('POST', _base, {'body': body}) as Map;
+      _list.add(r.cast<String, dynamic>());
+      widget.item['commentCount'] = _list.length;
+    });
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = err;
+      if (err == null) _c.clear();
+    });
+    if (err == null) widget.onChanged();
+  }
+
+  Future<void> _delete(Map<String, dynamic> c) async {
+    final err = await guarded(context, () => context.read<AppState>().api.call('DELETE', '/api/prayer-comments/${c['id']}'));
+    if (!mounted || err != null) return;
+    setState(() {
+      _list.remove(c);
+      widget.item['commentCount'] = _list.length;
+    });
+    widget.onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings(context.watch<AppState>().lang);
+    final th = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.7,
+        child: Column(children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerLeft, child: Text(t('comments'), style: th.textTheme.titleLarge))),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _list.isEmpty
+                    ? Center(child: Text(t('noComments')))
+                    : ListView(padding: const EdgeInsets.all(16), children: [
+                        for (final c in _list)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              CircleAvatar(radius: 14, backgroundColor: th.colorScheme.secondaryContainer, child: Text(_initial((c['author'] as String?) ?? ''), style: const TextStyle(fontSize: 12))),
+                              const SizedBox(width: 10),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text((c['author'] as String?) ?? '', style: th.textTheme.labelLarge),
+                                Text(c['body'] as String),
+                              ])),
+                              if (c['mine'] == true)
+                                IconButton(tooltip: t('deleteRequest'), icon: const Icon(Icons.delete_outline, size: 20), onPressed: () => _delete(c)),
+                            ]),
+                          ),
+                      ]),
+          ),
+          if (_error != null) Text(_error!, style: TextStyle(color: th.colorScheme.error)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 8, 12),
+            child: Row(children: [
+              Expanded(child: TextField(controller: _c, maxLength: 500, decoration: InputDecoration(hintText: t('writeComment'), counterText: '', border: const OutlineInputBorder()))),
+              IconButton.filled(tooltip: t('send'), onPressed: _busy ? null : _post, icon: const Icon(Icons.send)),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }
@@ -270,7 +460,7 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  final _name = TextEditingController(), _cur = TextEditingController(), _next = TextEditingController();
+  final _name = TextEditingController(), _pseudo = TextEditingController(), _cur = TextEditingController(), _next = TextEditingController();
   String _locale = 'fr';
   Map<String, dynamic>? _deletion;
   String? _msg, _err;
@@ -281,6 +471,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final s = context.read<AppState>();
     _name.text = ((s.me?['user'] as Map?)?['displayName'] ?? '') as String;
     _locale = s.lang;
+    s.api.call('GET', '/api/me/profile').then((p) {
+      if (mounted) _pseudo.text = ((p as Map)['pseudo'] ?? '') as String;
+    }).catchError((_) {});
     guarded(context, () async {
       final d = await s.api.call('GET', '/api/me/deletion');
       if (mounted) setState(() => _deletion = d as Map<String, dynamic>?);
@@ -311,6 +504,7 @@ class _ProfilePageState extends State<ProfilePage> {
       Text(t('editProfile'), style: th.titleLarge),
       const SizedBox(height: 8),
       TextField(controller: _name, maxLength: 120, decoration: InputDecoration(labelText: t('displayName'), border: const OutlineInputBorder())),
+      TextField(controller: _pseudo, maxLength: 30, decoration: InputDecoration(labelText: t('pseudo'), helperText: t('pseudoHelp'), border: const OutlineInputBorder())),
       if (s.config.languages.length > 1)
         DropdownButtonFormField<String>(
           initialValue: s.config.languages.contains(_locale) ? _locale : s.config.languages.first,
@@ -321,7 +515,7 @@ class _ProfilePageState extends State<ProfilePage> {
       const SizedBox(height: 8),
       FilledButton(
         onPressed: () => _run(() async {
-          await s.api.call('PATCH', '/api/me/profile', {'displayName': _name.text.trim(), 'locale': _locale});
+          await s.api.call('PATCH', '/api/me/profile', {'displayName': _name.text.trim(), 'locale': _locale, 'pseudo': _pseudo.text.trim()});
           s.setLang(_locale);
           await s.refreshMe();
         }, t('sent')),

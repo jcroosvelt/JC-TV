@@ -8,11 +8,12 @@ const uuid = z.string().uuid();
 const audit = (tx: Tx, a: SessionInfo, action: string, entity: string, id: string | null) =>
   tx.query("INSERT INTO audit_logs(church_id,actor_user_id,action,entity,entity_id) VALUES ($1,$2,$3,$4,$5)", [a.churchId, a.userId, action, entity, id]);
 
-const ProfilePatch = z.object({ displayName: z.string().trim().min(1).max(120), locale: z.enum(["fr", "ht", "en", "es"]) }).partial().strict();
+const ProfilePatch = z.object({ displayName: z.string().trim().min(1).max(120), locale: z.enum(["fr", "ht", "en", "es"]),
+  pseudo: z.string().trim().min(2, "Pseudo : 2 caractères minimum.").max(30, "Pseudo : 30 caractères maximum.").regex(/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u, "Pseudo : lettres, chiffres, espace, point, tiret.").or(z.literal("")) }).partial().strict();
 
 export async function getProfile(a: SessionInfo) {
   return withChurch(a.churchId, async (tx) => (await tx.query(
-    "SELECT id, email, display_name AS \"displayName\", locale FROM users WHERE id = $1", [a.userId])).rows[0]);
+    `SELECT id, email, display_name AS "displayName", locale, (SELECT pseudo FROM memberships WHERE user_id = $1 AND church_id = $2) AS pseudo FROM users WHERE id = $1`, [a.userId, a.churchId])).rows[0]);
 }
 
 export async function updateProfile(a: SessionInfo, raw: unknown) {
@@ -22,8 +23,12 @@ export async function updateProfile(a: SessionInfo, raw: unknown) {
     const r = (await tx.query(
       `UPDATE users SET display_name = COALESCE($2,display_name), locale = COALESCE($3,locale), updated_at = now() WHERE id = $1
        RETURNING id, email, display_name AS "displayName", locale`, [a.userId, p.data.displayName ?? null, p.data.locale ?? null])).rows[0];
+    if (p.data.pseudo !== undefined) {
+      try { await tx.query("UPDATE memberships SET pseudo = $3 WHERE user_id = $1 AND church_id = $2", [a.userId, a.churchId, p.data.pseudo || null]); }
+      catch (e) { if ((e as { code?: string }).code === "23505") throw new AuthError(409, "Ce pseudo est déjà pris."); throw e; }
+    }
     await audit(tx, a, "profile.update", "user", a.userId);
-    return r;
+    return { ...r, pseudo: p.data.pseudo === undefined ? (await tx.query("SELECT pseudo FROM memberships WHERE user_id = $1 AND church_id = $2", [a.userId, a.churchId])).rows[0]?.pseudo ?? null : p.data.pseudo || null };
   });
 }
 

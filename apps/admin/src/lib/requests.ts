@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { withChurch, type Tx } from "./db";
 import { AuthError, requirePermission, type SessionInfo } from "./auth";
+import { rateLimit } from "./rate-limit";
 
 const bad = (m = "Requête invalide.") => new AuthError(400, m);
 const uuid = z.string().uuid();
@@ -11,7 +12,7 @@ const audit = (tx: Tx, a: SessionInfo, action: string, entity: string, id: strin
 export const PrayerInput = z.object({
   body: z.string().trim().min(1, "Texte requis.").max(2000),
   category: z.enum(["general", "healing", "family", "thanksgiving", "other"]).default("general"),
-  sharePublic: z.boolean().default(false),
+  sharePublic: z.boolean().default(true),
 }).strict();
 
 const prayerOwn = `id, body, category, share_public AS "sharePublic", moderation, status, created_at AS "createdAt"`;
@@ -22,7 +23,7 @@ export async function createPrayerRequest(a: SessionInfo, raw: unknown) {
   const d = p.data;
   return withChurch(a.churchId, async (tx) => {
     const row = (await tx.query(
-      `INSERT INTO prayer_requests(church_id,user_id,body,category,share_public,moderation) VALUES ($1,$2,$3,$4,$5, CASE WHEN $5 THEN 'pending' ELSE 'none' END) RETURNING ${prayerOwn}`,
+      `INSERT INTO prayer_requests(church_id,user_id,body,category,share_public,moderation) VALUES ($1,$2,$3,$4,$5, CASE WHEN $5 THEN 'approved' ELSE 'none' END) RETURNING ${prayerOwn}`,
       [a.churchId, a.userId, d.body, d.category, d.sharePublic])).rows[0];
     if (d.sharePublic) await tx.query("INSERT INTO consent_records(church_id,user_id,purpose,granted,subject_id) VALUES ($1,$2,'public_prayer_sharing',true,$3)", [a.churchId, a.userId, row.id]);
     await audit(tx, a, "prayer_request.create", "prayer_request", row.id);   // jamais le contenu
@@ -30,11 +31,70 @@ export async function createPrayerRequest(a: SessionInfo, raw: unknown) {
   });
 }
 
-/** Mur de prière : uniquement les intentions que leur auteur a choisi de partager ET qu'un responsable a approuvées. Anonyme. */
+/** Mur de prière : visible par tous les membres connectés (publication immédiate ; le personnel peut retirer une intention). */
 export async function publicPrayerWall(a: SessionInfo) {
   return withChurch(a.churchId, async (tx) => (await tx.query(
-    `SELECT id, body, category, created_at AS "createdAt" FROM prayer_requests
-      WHERE share_public AND moderation = 'approved' AND status <> 'archived' ORDER BY created_at DESC LIMIT 100`)).rows);
+    `SELECT p.id, p.body, p.category, p.created_at AS "createdAt", ${authorName("p.user_id")} AS author, (p.user_id = $1) AS mine,
+            (SELECT count(*)::int FROM prayer_support s WHERE s.request_id = p.id) AS "supportCount",
+            EXISTS (SELECT 1 FROM prayer_support s WHERE s.request_id = p.id AND s.user_id = $1) AS supported,
+            (SELECT count(*)::int FROM prayer_comments c WHERE c.request_id = p.id) AS "commentCount"
+       FROM prayer_requests p
+      WHERE p.share_public AND p.moderation = 'approved' AND p.status <> 'archived' ORDER BY p.created_at DESC LIMIT 100`, [a.userId])).rows);
+}
+
+/** Nom montré aux autres : pseudo de l'église, sinon prénom (premier mot du nom affiché). */
+const authorName = (col: string) =>
+  `COALESCE((SELECT m.pseudo FROM memberships m WHERE m.user_id = ${col} AND m.church_id = app_current_church()), (SELECT split_part(u.display_name, ' ', 1) FROM users u WHERE u.id = ${col}))`;
+
+async function visibleRequest(tx: Tx, id: string) {
+  if (!uuid.safeParse(id).success) throw new AuthError(404, "Intention introuvable.");
+  const r = (await tx.query("SELECT id FROM prayer_requests WHERE id = $1 AND share_public AND moderation = 'approved' AND status <> 'archived'", [id])).rows[0];
+  if (!r) throw new AuthError(404, "Intention introuvable.");
+}
+
+/** « Je vais prier pour vous » : on/off, idempotent. */
+export async function setPrayerSupport(a: SessionInfo, id: string, raw: unknown) {
+  const p = z.object({ on: z.boolean() }).strict().safeParse(raw);
+  if (!p.success) throw bad();
+  return withChurch(a.churchId, async (tx) => {
+    await visibleRequest(tx, id);
+    if (p.data.on) await tx.query("INSERT INTO prayer_support(church_id,request_id,user_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [a.churchId, id, a.userId]);
+    else await tx.query("DELETE FROM prayer_support WHERE request_id = $1 AND user_id = $2", [id, a.userId]);
+    return (await tx.query(`SELECT (SELECT count(*)::int FROM prayer_support WHERE request_id = $1) AS "supportCount", $2::boolean AS supported`, [id, p.data.on])).rows[0];
+  });
+}
+
+export async function listPrayerComments(a: SessionInfo, id: string) {
+  return withChurch(a.churchId, async (tx) => {
+    await visibleRequest(tx, id);
+    return (await tx.query(
+      `SELECT c.id, c.body, c.created_at AS "createdAt", ${authorName("c.user_id")} AS author, (c.user_id = $2) AS mine
+         FROM prayer_comments c WHERE c.request_id = $1 ORDER BY c.created_at LIMIT 300`, [id, a.userId])).rows;
+  });
+}
+
+export async function addPrayerComment(a: SessionInfo, id: string, raw: unknown) {
+  const p = z.object({ body: z.string().trim().min(1, "Commentaire vide.").max(500) }).strict().safeParse(raw);
+  if (!p.success) throw bad(p.error.issues[0]?.message);
+  if (!rateLimit(`prayer-comment:${a.churchId}:${a.userId}`, 20, 60_000).ok) throw new AuthError(429, "Trop de commentaires, patientez un instant.");
+  return withChurch(a.churchId, async (tx) => {
+    await visibleRequest(tx, id);
+    const row = (await tx.query("INSERT INTO prayer_comments(church_id,request_id,user_id,body) VALUES ($1,$2,$3,$4) RETURNING id", [a.churchId, id, a.userId, p.data.body])).rows[0];
+    await audit(tx, a, "prayer_comment.create", "prayer_comment", row.id);   // jamais le contenu
+    return (await tx.query(`SELECT c.id, c.body, c.created_at AS "createdAt", ${authorName("c.user_id")} AS author, true AS mine FROM prayer_comments c WHERE c.id = $1`, [row.id])).rows[0];
+  });
+}
+
+/** Suppression d'un commentaire : son auteur, ou le personnel autorisé (requests.read). */
+export async function deletePrayerComment(a: SessionInfo, id: string) {
+  if (!uuid.safeParse(id).success) throw new AuthError(404, "Commentaire introuvable.");
+  const staff = a.permissions.includes("requests.read");
+  return withChurch(a.churchId, async (tx) => {
+    const r = await tx.query("DELETE FROM prayer_comments WHERE id = $1 AND ($3::boolean OR user_id = $2)", [id, a.userId, staff]);
+    if (!r.rowCount) throw new AuthError(404, "Commentaire introuvable.");
+    await audit(tx, a, "prayer_comment.delete", "prayer_comment", id);
+    return { ok: true };
+  });
 }
 
 export async function deleteMyPrayerRequest(a: SessionInfo, id: string) {

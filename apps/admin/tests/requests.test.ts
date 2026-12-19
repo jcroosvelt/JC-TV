@@ -5,6 +5,7 @@ import { setPool } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { login, validateSession, type SessionInfo } from "@/lib/auth";
 import { changePassword, exportMyData, getProfile, listDeletionRequests, listSessions, myDeletionRequest, processDeletion, requestDeletion, revokeSession, updateProfile } from "@/lib/profile";
+import { addPrayerComment, deletePrayerComment, listPrayerComments, setPrayerSupport } from "@/lib/requests";
 import { cancelMyPastoralRequest, createPastoralRequest, createPrayerRequest, deleteMyPrayerRequest, inbox, myRequests, publicPrayerWall, purgeExpiredRequests, updatePastoralRequestStaff, updatePrayerRequestStaff } from "@/lib/requests";
 import { GET as inboxRoute } from "@/app/api/admin/requests/route";
 import { POST as prayerRoute } from "@/app/api/prayer-requests/route";
@@ -55,11 +56,11 @@ beforeAll(async () => {
   process.env.CHURCH_SLUG = "eg-a";
 });
 const pastor = () => media;   // alias lisible : le rôle « pastor » porte requests.read
-let pid = "", sid = "";
+let pid = "", sid = "", sharedId = "";
 
 describe("intentions de prière", () => {
   it("privées par défaut : l'auteur seul les voit, ni les autres membres ni l'administrateur sans requests.read", async () => {
-    const r = await createPrayerRequest(member, { body: "Priez pour ma famille.", category: "family" });
+    const r = await createPrayerRequest(member, { body: "Priez pour ma famille.", category: "family", sharePublic: false });
     pid = r.id; expect(r.sharePublic).toBe(false); expect(r.moderation).toBe("none");
     expect((await myRequests(member)).prayer.length).toBe(1);
     expect((await myRequests(other)).prayer.length).toBe(0);
@@ -79,24 +80,62 @@ describe("intentions de prière", () => {
     expect((await inboxRoute(req("/api/admin/requests", memberToken))).status).toBe(403);
     expect((await inboxRoute(req("/api/admin/requests", adminToken))).status).toBe(403);
     expect((await inboxRoute(req("/api/admin/requests", "faux"))).status).toBe(401);
-    const r = await prayerRoute(req("/api/prayer-requests", memberToken, { method: "POST", body: JSON.stringify({ body: "Merci Seigneur", category: "thanksgiving" }) }));
+    const r = await prayerRoute(req("/api/prayer-requests", memberToken, { method: "POST", body: JSON.stringify({ body: "Merci Seigneur", category: "thanksgiving", sharePublic: false }) }));
     expect(r.status).toBe(201);
     const bad = await prayerRoute(req("/api/prayer-requests", memberToken, { method: "POST", body: JSON.stringify({ body: "x", sharePublic: "oui" }) }));
     expect(bad.status).toBe(400);
   });
-  it("jamais de publication sans consentement ; avec consentement, après approbation, anonyme", async () => {
+  it("jamais de publication sans choix de l'auteur ; une intention partagée est visible de tous les membres, avec pseudo", async () => {
     await expect(updatePrayerRequestStaff(pastor(), pid, { moderation: "approved" })).rejects.toMatchObject({ status: 409 });
     await expect(owner.query("UPDATE prayer_requests SET moderation='approved' WHERE id=$1", [pid])).rejects.toThrow();   // contrainte en base
-    const shared = await createPrayerRequest(other, { body: "Pour la paix du quartier.", sharePublic: true });
-    expect(shared.moderation).toBe("pending");
-    expect((await publicPrayerWall(member)).length).toBe(0);                     // en attente : invisible
-    await updatePrayerRequestStaff(pastor(), shared.id, { moderation: "approved" });
+    expect((await publicPrayerWall(other)).length).toBe(0);                      // la privée n'y est pas
+    const shared = await createPrayerRequest(other, { body: "Pour la paix du quartier." });   // partagée par défaut
+    expect(shared.moderation).toBe("approved");
     const wall = await publicPrayerWall(member);
-    expect(wall.length).toBe(1); expect(Object.keys(wall[0]).sort()).toEqual(["body", "category", "createdAt", "id"]);   // aucun auteur
+    expect(wall.length).toBe(1); expect(wall[0]).toMatchObject({ body: "Pour la paix du quartier.", mine: false, supportCount: 0, supported: false, commentCount: 0 });
+    expect(Object.keys(wall[0]).sort()).toEqual(["author", "body", "category", "commentCount", "createdAt", "id", "mine", "supportCount", "supported"]);
+    expect(wall[0].author).toBe("autre@a.test");   // pas de pseudo : premier mot du nom affiché
     const c = (await owner.query("SELECT granted FROM consent_records WHERE subject_id=$1", [shared.id])).rows;
     expect(c).toEqual([{ granted: true }]);
-    await updatePrayerRequestStaff(pastor(), shared.id, { moderation: "rejected" });
+    await updatePrayerRequestStaff(pastor(), shared.id, { moderation: "rejected" });   // le personnel peut retirer
     expect((await publicPrayerWall(member)).length).toBe(0);
+    await updatePrayerRequestStaff(pastor(), shared.id, { moderation: "approved" });
+    sharedId = shared.id;
+  });
+  it("« Je vais prier pour vous » : on/off idempotent, compté une fois par personne", async () => {
+    let r = await setPrayerSupport(member, sharedId, { on: true });
+    expect(r.supportCount).toBe(1);
+    r = await setPrayerSupport(member, sharedId, { on: true });
+    expect(r.supportCount).toBe(1);
+    expect((await setPrayerSupport(admin, sharedId, { on: true })).supportCount).toBe(2);
+    const w = (await publicPrayerWall(member))[0]; expect(w.supported).toBe(true); expect(w.supportCount).toBe(2);
+    expect((await setPrayerSupport(member, sharedId, { on: false })).supportCount).toBe(1);
+    await expect(setPrayerSupport(member, pid, { on: true })).rejects.toMatchObject({ status: 404 });   // intention privée : introuvable
+    await expect(setPrayerSupport(member, sharedId, { on: "oui" })).rejects.toMatchObject({ status: 400 });
+  });
+  it("commentaires : tout membre commente ; l'auteur ou le personnel supprime ; privée inaccessible", async () => {
+    const c1 = await addPrayerComment(member, sharedId, { body: "Je prie pour vous." });
+    expect(c1.mine).toBe(true);
+    await expect(addPrayerComment(member, sharedId, { body: "   " })).rejects.toMatchObject({ status: 400 });
+    await expect(addPrayerComment(member, pid, { body: "x" })).rejects.toMatchObject({ status: 404 });
+    const list = await listPrayerComments(other, sharedId);
+    expect(list.length).toBe(1); expect(list[0].mine).toBe(false); expect(list[0].author).toBe("membre@a.test");
+    expect((await publicPrayerWall(other))[0].commentCount).toBe(1);
+    await expect(deletePrayerComment(other, c1.id)).rejects.toMatchObject({ status: 404 });   // ni auteur ni personnel
+    const c2 = await addPrayerComment(other, sharedId, { body: "Amen." });
+    await deletePrayerComment(pastor(), c2.id);                                              // personnel
+    await deletePrayerComment(member, c1.id);                                                // auteur
+    expect((await listPrayerComments(other, sharedId)).length).toBe(0);
+  });
+  it("pseudo : affiché à la place du prénom, unique par église, modifiable", async () => {
+    await updateProfile(member, { pseudo: "Marie-Jeanne" });
+    await expect(updateProfile(other, { pseudo: "marie-jeanne" })).rejects.toMatchObject({ status: 409 });
+    await expect(updateProfile(other, { pseudo: "<b>" })).rejects.toMatchObject({ status: 400 });
+    expect((await getProfile(member)).pseudo).toBe("Marie-Jeanne");
+    const mine = await createPrayerRequest(member, { body: "Merci pour la guérison.", category: "thanksgiving" });
+    expect((await publicPrayerWall(other)).find((w) => w.id === mine.id)?.author).toBe("Marie-Jeanne");
+    await updateProfile(member, { pseudo: "" });
+    expect((await getProfile(member)).pseudo).toBeNull();
   });
   it("l'auteur peut supprimer sa demande, pas celle d'un autre", async () => {
     await expect(deleteMyPrayerRequest(other, pid)).rejects.toMatchObject({ status: 404 });

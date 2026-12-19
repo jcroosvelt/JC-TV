@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart' show OutlinedButton, TextField;
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/widgets.dart' show Size, ListView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jc_church_app/main.dart';
 import 'helpers.dart';
@@ -16,37 +16,42 @@ Future<void> open(WidgetTester t, List<String> modules, {List<Map<String, dynami
 }
 
 void main() {
-  testWidgets('intention de prière : envoi avec consentement explicite, mur anonyme affiché', (t) async {
+  testWidgets('demande de prière : partagée par défaut, mur avec pseudo, texte vide refusé', (t) async {
     final sent = <Map<String, dynamic>>[];
     await open(t, ['home', 'prayer', 'requests'], sent: sent);
-    await t.tap(find.text('Prière').last);
-    await t.pumpAndSettle();
-    await t.tap(find.text('Confier une intention de prière'));
+    await t.tap(find.text('Demande de prière').first);
     await t.pumpAndSettle();
     expect(find.text('Pour la paix'), findsOneWidget);                     // mur
-    expect(find.textContaining('Privée par défaut'), findsOneWidget);
+    expect(find.text('Marie-Jeanne'), findsOneWidget);                     // pseudo de l'auteur
+    expect(find.textContaining('visibles par tous les membres'), findsOneWidget);
+    await t.tap(find.text('Envoyer').last);
+    await t.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.text('Champ obligatoire'), findsOneWidget);
     await t.enterText(find.byType(TextField).first, 'Priez pour moi');
-    await t.tap(find.textContaining('Je consens'));
     await t.tap(find.text('Envoyer').last);
     await t.pumpAndSettle();
     expect(sent.single, {'body': 'Priez pour moi', 'category': 'general', 'sharePublic': true});
   });
 
-  testWidgets('intention : sans consentement cochée, sharePublic reste faux ; texte vide refusé', (t) async {
+  testWidgets('mur de prière : « Je vais prier pour vous » et commentaires', (t) async {
     final sent = <Map<String, dynamic>>[];
     await open(t, ['home', 'prayer', 'requests'], sent: sent);
-    await t.tap(find.text('Prière').last);
+    await t.tap(find.text('Demande de prière').first);
     await t.pumpAndSettle();
-    await t.tap(find.text('Confier une intention de prière'));
+    await t.dragUntilVisible(find.textContaining('Je vais prier pour vous'), find.byType(ListView).first, const Offset(0, -200));
+    await t.tap(find.textContaining('Je vais prier pour vous'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Envoyer').last);
+    expect(sent.last, {'on': true});
+    expect(find.textContaining('Je vais prier pour vous · 3'), findsOneWidget);
+    await t.tap(find.textContaining('Commentaires (1)'));
     await t.pumpAndSettle();
-    expect(sent, isEmpty);
-    expect(find.text('Champ obligatoire'), findsOneWidget);
-    await t.enterText(find.byType(TextField).first, 'Merci');
-    await t.tap(find.text('Envoyer').last);
+    expect(find.text('Courage !'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, 'Je prie pour vous');
+    await t.tap(find.byTooltip('Envoyer'));
     await t.pumpAndSettle();
-    expect(sent.single['sharePublic'], false);
+    expect(sent.last, {'body': 'Je prie pour vous'});
+    expect(find.text('Je prie pour vous'), findsOneWidget);
   });
 
   testWidgets('profil : mes demandes avec statut et réponse du pasteur ; annulation', (t) async {
