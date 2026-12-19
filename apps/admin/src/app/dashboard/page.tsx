@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, css } from "../ui";
 import { ShopPanel } from "./shop-panel";
 import { PrayersPanel } from "./prayers-panel";
+import { MembersPanel } from "./members-panel";
 
 type Me = { user: { displayName: string }; role: string; permissions: string[] };
 type Cfg = { name: string; theme: { primary?: string; secondary?: string }; languages: string[]; enabledModules: string[]; registrationOpen?: boolean };
@@ -108,6 +109,7 @@ export default function Dashboard() {
     { key: "notifications", label: "Notifications", icon: I.send, show: can("content.write") },
     { key: "moderation", label: "Modération du chat", icon: I.shield, show: can("moderation.write"), badge: stats.signalements },
     { key: "demandes", label: "Demandes pastorales", icon: I.heart, show: (can("requests.read") && !!box) || can("members.manage"), badge: stats.demandes },
+    { key: "membres", label: "Équipe et membres", icon: I.users, show: can("members.manage") },
     { key: "boutique", label: "Boutique et dons", icon: I.bag, show: ["shop.write", "payments.verify", "finance.read"].some(can) },
     { key: "reglages", label: "Réglages", icon: I.gear, show: can("church.manage") },
   ] as (Tab & { show: boolean })[]).filter((t) => t.show);
@@ -141,6 +143,7 @@ export default function Dashboard() {
       {can("content.write") && <DailyForm onSave={(kind, date, b) => run(() => api(`/api/admin/daily/${kind}/${date}`, { method: "PUT", body: JSON.stringify(b) }), kind === "reading" ? "Lecture enregistrée." : "Prière enregistrée.")} />}
       </>}
       {tab === "prieres" && can("content.write") && <PrayersPanel api={api} run={run} />}
+      {tab === "membres" && can("members.manage") && me && <MembersPanel api={api} run={run} mine={me.permissions} />}
       {tab === "annonces" && <>
       {can("content.write") && <AnnouncementForm onCreate={(b) => run(() => api("/api/announcements", { method: "POST", body: JSON.stringify(b) }), "Annonce enregistrée.")} />}
       <section className="card">

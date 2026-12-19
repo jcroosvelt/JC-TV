@@ -27,6 +27,7 @@
 | 9C | Radio en arrière-plan (service de premier plan, notification), bouton radio sur l'accueil | Livré (tests avec faux moteur ; essai sur appareil réel à faire) |
 | 14 | Durcissement et tests | Livré en partie : audit d'isolation automatique, index (0012 appliquée sur Neon), CSP/HSTS, dépendances sans alerte, tests d'accessibilité, sauvegarde/restauration testée en local. Non fait : limitation par IP, test de charge, TalkBack réel, restauration sur Neon (voir docs/SECURITY.md) |
 | 12D | Mur de prière communautaire (pseudo, commentaires, « Je vais prier pour vous »), bibliothèque de prières administrable (33 prières importées) | Livré (migrations 0015, 0016) |
+| 16 | Équipe et membres : liste, recherche, changement de rôle, suspension/rétablissement (sessions fermées), garde-fous anti-élévation de privilèges, journal d'audit | Livré (4 tests serveur ; aucune migration). Invitations par e-mail toujours en attente du fournisseur d'e-mails |
 | 15 | Préproduction et publication | **En cours** : CI au vert, production en ligne, pages légales publiques et suppression de compte livrées ; reste clé de signature, compte Play, Firebase, essais sur téléphone (docs/RELEASE.md) |
 
 ## Décisions confirmées
