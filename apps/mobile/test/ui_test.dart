@@ -126,6 +126,20 @@ void dailyTests() {
     expect(find.text('Seigneur, merci.'), findsOneWidget);
   });
 
+  testWidgets('onglet Lectures : remplace la Bible dans la barre, lecture et prière du jour', (t) async {
+    final s = await boot(t, cfg: cfgJson(modules: ['home', 'reading', 'prayer', 'bible']));
+    await s.signIn('a@b.c', 'bon-mot-de-passe');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Lectures'));
+    await t.pumpAndSettle();
+    expect(find.text('Jean 3, 16-18'), findsOneWidget);
+    expect(find.text('Prière du matin'), findsOneWidget);
+    // La Bible reste accessible par l'accès rapide de l'accueil, plus par la barre.
+    await t.tap(find.text('Accueil').last);
+    await t.pumpAndSettle();
+    expect(find.text('Bible'), findsOneWidget);
+  });
+
   testWidgets('sans le module lecture, aucune carte de lecture sur l\'accueil', (t) async {
     final s = await boot(t, cfg: cfgJson(modules: ['home']));
     await s.signIn('a@b.c', 'bon-mot-de-passe');

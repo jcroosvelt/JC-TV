@@ -326,7 +326,9 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
 
 /* ---------- Dons ---------- */
 class DonatePage extends StatefulWidget {
-  const DonatePage({super.key});
+  /// Destination présélectionnée (ex. « intention_messe » depuis l'accueil).
+  final String? fund;
+  const DonatePage({super.key, this.fund});
   @override
   State<DonatePage> createState() => _DonatePageState();
 }
@@ -342,6 +344,7 @@ class _DonatePageState extends State<DonatePage> {
   @override
   void initState() {
     super.initState();
+    if (donationFunds.contains(widget.fund)) _fund = widget.fund!;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final api = context.read<AppState>().api;
       List<Map<String, dynamic>> m = [];

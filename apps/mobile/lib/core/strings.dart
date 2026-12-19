@@ -6,6 +6,7 @@ class Strings {
 
   static const _t = <String, Map<String, String>>{
     'fr': {
+      'readings': 'Lectures', 'tileIntentions': 'Intentions', 'tilePastoral': 'Pastorale', 'tileDonate': 'Dons',
       'radioListen': 'Écouter la radio', 'radioPause': 'Mettre en pause', 'radioStop': 'Arrêter la radio',
       'radioLoading': 'Connexion au flux…', 'radioPlaying': 'En lecture', 'radioPaused': 'En pause',
       'radioError': 'Flux radio indisponible. Vérifiez votre réseau.',

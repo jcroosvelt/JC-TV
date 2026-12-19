@@ -124,4 +124,24 @@ void main() {
     expect(opened.single.toString(), 'https://pay.example/session/abc');
     expect(find.textContaining('confirmé après réponse'), findsWidgets);
   });
+
+  testWidgets('accueil : raccourcis « Faire un don » et « Intention de messe » (destination présélectionnée)', (t) async {
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final server = fakeServer(config: cfgJson(modules: ['home', 'donations']), extra: (r) async {
+      if (r.url.path == '/api/shop/payment-methods') return http.Response(jsonEncode({'methods': []}), 200, headers: {'content-type': 'application/json'});
+      return null;
+    });
+    final s = makeState(server: server);
+    await t.pumpWidget(ChurchApp(state: s));
+    await t.pumpAndSettle();
+    await s.signIn('a@b.c', 'bon-mot-de-passe');
+    await t.pumpAndSettle();
+    expect(find.text('Faire un don'), findsOneWidget);
+    await t.tap(find.text('Intention de messe'));
+    await t.pumpAndSettle();
+    expect(find.text('Intention de messe'), findsWidgets); // destination présélectionnée dans le formulaire
+    expect(find.text('Destination du don'), findsOneWidget);
+  });
 }

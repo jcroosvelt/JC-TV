@@ -28,10 +28,11 @@ class _PrayerPageState extends State<PrayerPage> {
     final t = Strings(s.lang);
     final p = (s.daily?['prayer'] as Map?)?.cast<String, dynamic>();
     final th = Theme.of(context).textTheme;
-    return RefreshIndicator(
+    return Scaffold(
+      appBar: AppBar(title: Text(t('prayerOfDay'))),
+      body: RefreshIndicator(
       onRefresh: () => s.loadDaily(s.daily?['date'] as String?),
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        Text(t('prayerOfDay'), style: th.headlineSmall),
         const DayNav(),
         if (s.dailyOffline) const OfflineNotice(section: 'daily'),
         if (p == null && !s.dailyOffline) Text(t('noPrayer')) else if (p != null) ...[
@@ -48,6 +49,41 @@ class _PrayerPageState extends State<PrayerPage> {
           ),
         ],
       ]),
+      ),
+    );
+  }
+}
+
+/// Prière du jour sous forme de carte (onglet « Lectures »).
+class PrayerSection extends StatelessWidget {
+  const PrayerSection({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final t = Strings(s.lang);
+    final p = (s.daily?['prayer'] as Map?)?.cast<String, dynamic>();
+    final th = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(t('prayerOfDay'), style: th.headlineSmall),
+          const SizedBox(height: 8),
+          if (p == null) Text(t('noPrayer')) else ...[
+            Text(p['title'] as String, style: th.titleMedium),
+            const SizedBox(height: 8),
+            Text(p['body'] as String),
+          ],
+          if (s.config.modules.contains('requests')) ...[
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              icon: const Icon(Icons.volunteer_activism_outlined),
+              label: Text(t('sendPrayer')),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PrayerRequestPage())),
+            ),
+          ],
+        ]),
+      ),
     );
   }
 }

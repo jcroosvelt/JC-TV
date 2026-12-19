@@ -72,12 +72,12 @@ void main() {
 
     testWidgets('l\'icône Bible n\'apparaît que si le module est activé', (t) async {
       await openBible(t, modules: ['home']);
-      expect(find.byTooltip('Bible'), findsNothing);
+      expect(find.text('Bible'), findsNothing);
     });
 
     testWidgets('livres, chapitre, lecture et licence affichée', (t) async {
       await openBible(t);
-      await t.tap(find.byTooltip('Bible'));
+      await t.tap(find.text('Bible').first);
       await t.pumpAndSettle();
       expect(find.text('Ancien Testament'), findsOneWidget);
       expect(find.text('Livre AT 1'), findsNothing); // sections repliées par défaut
@@ -97,7 +97,7 @@ void main() {
 
     testWidgets('recherche : résultats puis ouverture du chapitre', (t) async {
       await openBible(t);
-      await t.tap(find.byTooltip('Bible'));
+      await t.tap(find.text('Bible').first);
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField), 'nouveau trois');
       await t.pumpAndSettle();
@@ -109,7 +109,7 @@ void main() {
 
     testWidgets('deux Bibles : sélecteur de traduction, frontière des testaments propre à chaque canon', (t) async {
       await openBible(t, loader: () async => [bible(), protestant()]);
-      await t.tap(find.byTooltip('Bible'));
+      await t.tap(find.text('Bible').first);
       await t.pumpAndSettle();
       expect(find.text('Bible de test'), findsWidgets); // traduction affichée par défaut
       expect(find.textContaining('Licence : Fictif (tests)'), findsOneWidget);
@@ -126,7 +126,7 @@ void main() {
 
     testWidgets('Bible non fournie : message clair, pas de plantage', (t) async {
       await openBible(t, loader: () async => const <Bible>[]);
-      await t.tap(find.byTooltip('Bible'));
+      await t.tap(find.text('Bible').first);
       await t.pumpAndSettle();
       expect(find.textContaining('n\'est pas disponible'), findsOneWidget);
     });

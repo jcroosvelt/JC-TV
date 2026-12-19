@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../activities/activities_page.dart';
-import '../bible/bible_page.dart';
+import '../daily/readings_page.dart';
 import '../media/media_page.dart';
 import '../media/radio_widgets.dart';
 import '../member/member_pages.dart';
@@ -30,13 +30,14 @@ class _HomeShellState extends State<HomeShell> {
   static const _all = <_Tab>[
     _Tab('home', Icons.home_rounded),
     _Tab('live', Icons.live_tv_rounded),
-    _Tab('bible', Icons.menu_book_rounded),
+    _Tab('readings', Icons.auto_stories_rounded),
     _Tab('activities', Icons.event_rounded),
     _Tab('profile', Icons.person_rounded),
   ];
 
   bool _enabled(_Tab t, Set<String> m) => switch (t.key) {
     'home' || 'profile' => true,
+    'readings' => m.contains('reading') || m.contains('prayer'),
     'activities' => m.contains('events') || m.contains('groups'),
     'live' =>
       m.contains('live') || m.contains('radio') || m.contains('teachings'),
@@ -57,7 +58,7 @@ class _HomeShellState extends State<HomeShell> {
 
     return Scaffold(
       // L'accueil porte sa propre en-tête ; les autres onglets ont un titre simple.
-      appBar: (current.key == 'home' || current.key == 'bible')
+      appBar: (current.key == 'home')
           ? null
           : AppBar(
               title: Text(t(current.key)),
@@ -78,7 +79,7 @@ class _HomeShellState extends State<HomeShell> {
         Expanded(
           child: switch (current.key) {
             'home' => HomePage(onGoTab: go),
-            'bible' => const BiblePage(),
+            'readings' => const ReadingsPage(),
             'activities' => const ActivitiesPage(),
             'live' => const MediaPage(),
             'profile' => const ProfilePage(),

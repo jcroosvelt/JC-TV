@@ -5,7 +5,10 @@ import '../../ui/offline_notice.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../../ui/palette.dart';
+import '../bible/bible_page.dart';
 import '../daily/prayer_page.dart';
+import '../member/member_pages.dart';
+import '../shop/shop_pages.dart';
 import '../media/radio_widgets.dart';
 import '../daily/reading_section.dart';
 import '../notifications/notifications_page.dart';
@@ -76,29 +79,25 @@ class _HomePageState extends State<HomePage> {
                 (a['startsAt'] as String).compareTo(b['startsAt'] as String),
           ));
 
+    void open(Widget page) =>
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    // Raccourcis vers ce qui n'est PAS déjà dans la barre du bas (Accueil, Direct, Bible, Activités, Profil).
     final tiles = <(String, IconData, VoidCallback)>[
-      if (m.contains('live') || m.contains('radio') || m.contains('teachings'))
-        (t('live'), Icons.live_tv_rounded, () => widget.onGoTab('live')),
-      if (m.contains('prayer'))
-        (
-          t('prayer'),
-          Icons.volunteer_activism_rounded,
-          () => Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => const PrayerPage())),
-        ),
-      if (m.contains('events') || m.contains('groups'))
-        (
-          t('activities'),
-          Icons.event_rounded,
-          () => widget.onGoTab('activities'),
-        ),
       if (m.contains('bible'))
-        (
-          t('bible'),
-          Icons.menu_book_rounded,
-          () => widget.onGoTab('bible'),
-        ),
-    ];
+        (t('bible'), Icons.menu_book_rounded, () => open(const BiblePage())),
+      if (m.contains('prayer'))
+        (t('prayer'), Icons.volunteer_activism_rounded, () => open(const PrayerPage())),
+      if (m.contains('donations'))
+        (t('donate'), Icons.volunteer_activism_outlined, () => open(const DonatePage())),
+      if (m.contains('donations'))
+        (t('f_intention_messe'), Icons.church_rounded, () => open(const DonatePage(fund: 'intention_messe'))),
+      if (m.contains('requests'))
+        (t('tileIntentions'), Icons.favorite_rounded, () => open(const PrayerRequestPage())),
+      if (m.contains('pastoral'))
+        (t('tilePastoral'), Icons.support_agent_rounded, () => open(const PastoralRequestPage())),
+      if (m.contains('shop'))
+        (t('shop'), Icons.storefront_rounded, () => open(const ShopPage())),
+    ].take(8).toList();
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -175,21 +174,17 @@ class _HomePageState extends State<HomePage> {
               style: th.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                for (var i = 0; i < tiles.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 10),
-                  Expanded(
-                    child: _Tile(
-                      label: tiles[i].$1,
-                      icon: tiles[i].$2,
-                      colors: p.tiles[i % 4],
-                      onTap: tiles[i].$3,
-                    ),
+            LayoutBuilder(builder: (context, c) {
+              const gap = 10.0;
+              final w = (c.maxWidth - gap * 3) / 4;
+              return Wrap(spacing: gap, runSpacing: gap, children: [
+                for (var i = 0; i < tiles.length; i++)
+                  SizedBox(
+                    width: w,
+                    child: _Tile(label: tiles[i].$1, icon: tiles[i].$2, colors: p.tiles[i % 4], onTap: tiles[i].$3),
                   ),
-                ],
-              ],
-            ),
+              ]);
+            }),
             const SizedBox(height: 22),
           ],
           if (m.contains('radio')) const RadioCard(),
@@ -263,18 +258,21 @@ class _Tile extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       onTap: onTap,
       child: Ink(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.fromLTRB(4, 14, 4, 12),
         decoration: BoxDecoration(
           color: colors.$1,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Column(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 66),
+          child: Column(
           children: [
             Icon(icon, color: colors.$2, size: 28),
             const SizedBox(height: 8),
             Text(
               label,
-              maxLines: 1,
+              maxLines: 2,
+              textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: colors.$2,
@@ -283,6 +281,7 @@ class _Tile extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     ),
