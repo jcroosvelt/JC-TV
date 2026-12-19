@@ -21,7 +21,7 @@ const cols = `id, title, category, body, sort_order AS "sortOrder", status, upda
 export async function listLibraryPrayers(a: SessionInfo, opts: { all?: boolean } = {}) {
   const all = !!opts.all && a.permissions.includes("content.write");
   return withChurch(a.churchId, async (tx) => (await tx.query(
-    `SELECT ${cols} FROM prayer_library ${all ? "" : "WHERE status = 'published'"} ORDER BY category, sort_order, title LIMIT 500`)).rows);
+    `SELECT ${cols} FROM prayer_library ${all ? "" : "WHERE status = 'published'"} ORDER BY min(sort_order) OVER (PARTITION BY category), category, sort_order, title LIMIT 500`)).rows);
 }
 
 export async function createLibraryPrayer(a: SessionInfo, raw: unknown) {

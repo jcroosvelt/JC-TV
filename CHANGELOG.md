@@ -5,6 +5,7 @@
 - Tableau de bord mobile : le menu latéral défile (« Réglages » n’était plus accessible) et la page derrière ne bouge plus quand le menu est ouvert.
 
 ### Ajouté
+- 33 prières importées pour Saint Jude De Meyotte depuis les documents fournis (livret de prières + extrait de « Les Grandes Prières de l’Église », doublons écartés, textes liturgiques © AELF), toutes modifiables dans le tableau de bord ; les catégories s’affichent dans l’ordre voulu.
 - Page « Prière » : prière du jour puis bibliothèque de prières catholiques par catégorie ; l’administration ajoute, modifie, masque, supprime et importe en masse (« # Titre ») ses prières depuis le tableau de bord (aucun texte fourni par défaut) ; migration 0016 ; +4 tests serveur, +1 mobile.
 - Demandes de prière en petit réseau communautaire : visibles de tous les membres connectés (publication immédiate, le personnel peut retirer une demande), bouton « Je vais prier pour vous », commentaires, pseudo par église (Profil), demande réservée au personnel possible en décochant le partage ; tuile renommée « Demande de prière » ; migration 0015 ; +3 tests serveur, +1 mobile.
 - Lectures AELF structurées sur 7 jours à venir : Première lecture, Psaume, Évangile (+ Deuxième lecture les dimanches et fêtes), contexte liturgique (ex. « lundi, 2e semaine du Temps ordinaire, Année B, vert »), bouton « Synchroniser maintenant » / « Tout réimporter » dans le tableau de bord (`POST /api/admin/daily/sync`), onglet Lectures de l'app refait ; migration 0014.
