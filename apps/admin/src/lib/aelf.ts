@@ -8,7 +8,8 @@ import { withChurch } from "./db";
 const ZONES = ["romain", "france", "afrique", "belgique", "canada", "luxembourg", "suisse"] as const;
 const SOURCE = "AELF — Association Épiscopale Liturgique pour les pays Francophones (aelf.org)";
 const TRANSLATION = "Lectionnaire AELF";
-const DAYS_AHEAD = 7;
+const DAYS_AHEAD = 30;
+const CONCURRENCY = 6;
 
 export type FetchLike = (url: string, init?: { signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
@@ -87,22 +88,22 @@ export function parseMesse(json: unknown, dayHint?: string): { reference: string
 export function aelfEnabled() { return process.env.AELF_SYNC !== "0"; }
 function zone() { const z = process.env.AELF_ZONE ?? "romain"; return (ZONES as readonly string[]).includes(z) ? z : "romain"; }
 
-/** Importe aujourd'hui et les 7 jours suivants. Ne touche jamais une lecture saisie à la main ; ne remplace une lecture AELF que si elle est à l'ancien format
+/** Importe aujourd'hui et les 30 jours suivants. Ne touche jamais une lecture saisie à la main ; ne remplace une lecture AELF que si elle est à l'ancien format
  *  ou si `refresh` est demandé. Échec réseau = on réessaie au prochain passage. */
 export async function syncAelfReadings(churchId: string, fetcher: FetchLike = fetch as unknown as FetchLike, opts: { refresh?: boolean } = {}) {
   if (!aelfEnabled()) return { enabled: false, imported: 0, skipped: 0, failed: 0 };
   const out = { enabled: true, imported: 0, skipped: 0, failed: 0 };
   const days: string[] = await withChurch(churchId, async (tx) =>
     (await tx.query("SELECT to_char((now() AT TIME ZONE c.timezone)::date + g, 'YYYY-MM-DD') AS d FROM churches c, generate_series(0, $1) g ORDER BY g", [DAYS_AHEAD])).rows.map((r) => r.d));
-  for (const day of days) {
+  const one = async (day: string) => {
     const cur = await withChurch(churchId, async (tx) => (await tx.query("SELECT source, sections IS NULL AS legacy FROM daily_readings WHERE reading_date = $1", [day])).rows[0]);
-    if (cur && !(cur.source === SOURCE && (cur.legacy || opts.refresh))) { out.skipped++; continue; }
+    if (cur && !(cur.source === SOURCE && (cur.legacy || opts.refresh))) { out.skipped++; return; }
     try {
       const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 8000);
       let res; try { res = await fetcher(`https://api.aelf.org/v1/messes/${day}/${zone()}`, { signal: ctl.signal }); } finally { clearTimeout(timer); }
-      if (!res.ok) { out.failed++; continue; }
+      if (!res.ok) { out.failed++; return; }
       const parsed = parseMesse(await res.json(), day);
-      if (!parsed) { out.failed++; continue; }
+      if (!parsed) { out.failed++; return; }
       const n = await withChurch(churchId, async (tx) => (await tx.query(
         `INSERT INTO daily_readings(church_id,reading_date,reference,translation,source,body,sections,context,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'published')
          ON CONFLICT (church_id, reading_date) DO UPDATE SET reference=EXCLUDED.reference, translation=EXCLUDED.translation, body=EXCLUDED.body,
@@ -110,6 +111,7 @@ export async function syncAelfReadings(churchId: string, fetcher: FetchLike = fe
         [churchId, day, parsed.reference, TRANSLATION, SOURCE, parsed.body, JSON.stringify(parsed.sections), JSON.stringify(parsed.context)])).rowCount);
       if (n) out.imported++; else out.skipped++;
     } catch { out.failed++; }
-  }
+  };
+  for (let i = 0; i < days.length; i += CONCURRENCY) await Promise.all(days.slice(i, i + CONCURRENCY).map(one));
   return out;
 }

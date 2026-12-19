@@ -17,7 +17,24 @@ class DayNav extends StatelessWidget {
         icon: const Icon(Icons.chevron_left),
         onPressed: date.isEmpty ? null : () => s.loadDaily(AppState.shiftDate(date, -1)),
       ),
-      TextButton(onPressed: () => s.loadDaily(), child: Text(date.isEmpty ? t('today') : date)),
+      TextButton.icon(
+        icon: const Icon(Icons.calendar_month_outlined, size: 18),
+        label: Text(date.isEmpty ? t('today') : date),
+        onPressed: () async {
+          final cur = DateTime.tryParse(date) ?? DateTime.now();
+          final now = DateTime.now();
+          final picked = await showDatePicker(
+            context: context,
+            initialDate: cur,
+            firstDate: DateTime(now.year - 1, 1, 1),
+            lastDate: DateTime(now.year + 2, 12, 31),
+          );
+          if (picked != null) {
+            final m = picked.month.toString().padLeft(2, '0'), d = picked.day.toString().padLeft(2, '0');
+            await s.loadDaily('${picked.year}-$m-$d');
+          }
+        },
+      ),
       IconButton(
         tooltip: t('nextDay'),
         icon: const Icon(Icons.chevron_right),

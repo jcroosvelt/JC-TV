@@ -94,18 +94,18 @@ describe("lectures AELF", () => {
     const r = await syncAelfReadings(A, async () => { calls++; throw new Error("ne doit pas être appelé"); });
     expect(r.enabled).toBe(false); expect(calls).toBe(0);
   });
-  it("activée par défaut : importe 8 jours (aujourd'hui + 7) publiés, avec la source AELF, puis ne réimporte pas", async () => {
+  it("activée par défaut : importe 31 jours (aujourd'hui + 30) publiés, avec la source AELF, puis ne réimporte pas", async () => {
     delete process.env.AELF_SYNC;
     const urls: string[] = [];
     const f: FetchLike = async (u) => { urls.push(u); return ok(SAMPLE)(u); };
     const r = await syncAelfReadings(A, f);
-    expect(r).toMatchObject({ enabled: true, imported: 8, failed: 0 });
+    expect(r).toMatchObject({ enabled: true, imported: 31, failed: 0 });
     expect(urls[0]).toMatch(/^https:\/\/api\.aelf\.org\/v1\/messes\/\d{4}-\d{2}-\d{2}\/romain$/);
     const rows = (await owner.query("SELECT * FROM daily_readings WHERE church_id=$1", [A])).rows;
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(31);
     expect(rows[0].status).toBe("published"); expect(rows[0].source).toContain("AELF"); expect(rows[0].translation).toBe("Lectionnaire AELF");
     const again = await syncAelfReadings(A, f);
-    expect(again).toMatchObject({ imported: 0, skipped: 8 });
+    expect(again).toMatchObject({ imported: 0, skipped: 31 });
   });
   it("n'écrase jamais une lecture saisie à la main ; erreurs réseau et réponses invalides comptées sans rien écrire", async () => {
     process.env.AELF_SYNC = "1";
@@ -113,10 +113,10 @@ describe("lectures AELF", () => {
     const today = (await owner.query("SELECT to_char((now() AT TIME ZONE timezone)::date,'YYYY-MM-DD') d FROM churches WHERE id=$1", [A])).rows[0].d;
     await upsertReading(editor, today, { ...READING, status: "published" });
     const bad = await syncAelfReadings(A, async () => { throw new Error("réseau"); });
-    expect(bad).toMatchObject({ imported: 0, failed: 7, skipped: 1 });
+    expect(bad).toMatchObject({ imported: 0, failed: 30, skipped: 1 });
     const http500: FetchLike = async () => ({ ok: false, status: 500, json: async () => ({}) });
-    expect((await syncAelfReadings(A, http500)).failed).toBe(7);
-    expect((await syncAelfReadings(A, ok({ messes: [] }))).failed).toBe(7);
+    expect((await syncAelfReadings(A, http500)).failed).toBe(30);
+    expect((await syncAelfReadings(A, ok({ messes: [] }))).failed).toBe(30);
     expect((await owner.query("SELECT count(*)::int n FROM daily_readings WHERE church_id=$1", [A])).rows[0].n).toBe(1);
     await syncAelfReadings(A, ok(SAMPLE));
     expect((await owner.query("SELECT body FROM daily_readings WHERE church_id=$1 AND reading_date=$2", [A, today])).rows[0].body).toBe("Texte saisi à la main");

@@ -66,7 +66,7 @@ export default function Dashboard() {
       if (m.permissions.includes("media.write")) setMeds(await api<Med[]>("/api/media?all=1"));
       if (m.permissions.includes("moderation.write")) { setReps(await api<Rep[]>("/api/admin/moderation/reports")); setSans(await api<San[]>("/api/admin/moderation/sanctions")); }
       if (m.permissions.includes("content.write")) {
-        const from = new Date(), to = new Date(Date.now() + 8 * 86400_000);
+        const from = new Date(), to = new Date(Date.now() + 31 * 86400_000);
         const iso = (d: Date) => d.toISOString().slice(0, 10);
         setWeek((await api<{ readings: typeof week }>(`/api/admin/daily?from=${iso(from)}&to=${iso(to)}`)).readings);
       }
@@ -131,9 +131,9 @@ export default function Dashboard() {
       {tab === "lecture" && <>
       {can("content.write") && <section className="card">
         <h2>Lectures de la messe (AELF)</h2>
-        <p className="muted">Les lectures du jour et des 7 jours suivants sont importées automatiquement chaque jour depuis le lectionnaire de l'AELF : 1re lecture, psaume et évangile en semaine, avec la 2e lecture les dimanches et fêtes. Une lecture saisie à la main n'est jamais écrasée.</p>
+        <p className="muted">Les lectures du jour et des 30 jours suivants sont importées automatiquement chaque jour depuis le lectionnaire de l'AELF : 1re lecture, psaume et évangile en semaine, avec la 2e lecture les dimanches et fêtes. Une lecture saisie à la main n'est jamais écrasée.</p>
         <div className="actions"><button className="btn" onClick={() => void syncAelf(false)}>Synchroniser maintenant</button><button className="btn btn-ghost" onClick={() => void syncAelf(true)}>Tout réimporter (lectures AELF seulement)</button></div>
-        {week.length === 0 ? <p className="muted" style={{ marginTop: 12 }}>Aucune lecture programmée pour les 8 prochains jours.</p> : week.map((w) => (
+        {week.length === 0 ? <p className="muted" style={{ marginTop: 12 }}>Aucune lecture programmée pour les 30 prochains jours.</p> : week.map((w) => (
           <div key={w.date} className="row"><strong>{new Date(w.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</strong> <em>{w.status === "published" ? "publiée" : "brouillon"}</em>
             {w.context && <div className="muted">{w.context.line}{w.context.title ? ` — ${w.context.title}` : ""}</div>}
             <div>{w.reference}</div></div>))}

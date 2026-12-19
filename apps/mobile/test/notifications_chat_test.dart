@@ -12,7 +12,7 @@ void main() {
     chatPollInterval = const Duration(hours: 1);   // pas de sondage automatique en test
   });
 
-  testWidgets('Notifications : boîte de réception et désabonnement par catégorie', (t) async {
+  testWidgets('Notifications : boîte de réception : liste seule, sans réglages', (t) async {
     t.view.physicalSize = const Size(800, 2400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -28,11 +28,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Retraite samedi'), findsOneWidget);
     expect(find.textContaining('Départ à 8 h.'), findsOneWidget);
-    final events = find.widgetWithText(SwitchListTile, 'Événements');
-    expect(tester0(t, events).value, isFalse);          // préférence serveur : désactivé
-    await t.tap(find.widgetWithText(SwitchListTile, 'Directs'));
-    await t.pumpAndSettle();
-    expect(sent.last, {'live': false});
+    expect(find.byType(SwitchListTile), findsNothing);
   });
 
   testWidgets('Chat du direct : lecture, envoi, signalement, blocage', (t) async {
@@ -91,4 +87,3 @@ void main() {
   });
 }
 
-SwitchListTile tester0(WidgetTester t, Finder f) => t.widget<SwitchListTile>(f);

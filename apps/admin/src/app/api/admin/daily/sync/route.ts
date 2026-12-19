@@ -5,7 +5,8 @@ import { rateLimit } from "@/lib/rate-limit";
 import { AuthError } from "@/lib/auth";
 import { assertSameOrigin, handle, session } from "@/lib/http";
 
-/** Lance tout de suite la synchronisation AELF (aujourd'hui + 7 jours) au lieu d'attendre la tâche quotidienne. */
+/** Lance tout de suite la synchronisation AELF (aujourd'hui + 30 jours) au lieu d'attendre la tâche quotidienne. */
+export const maxDuration = 60;
 export const POST = handle(async (req) => {
   assertSameOrigin(req);
   const { churchId, s } = await session(req);

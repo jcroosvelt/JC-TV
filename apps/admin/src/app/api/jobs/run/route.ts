@@ -6,5 +6,6 @@ const run = handle(async (req) => {
   assertCronAuth(req);
   return NextResponse.json(await runJobs(await currentChurchId()), { headers: { "cache-control": "no-store" } });
 });
+export const maxDuration = 60;
 export const GET = run;    // Vercel Cron appelle en GET
 export const POST = run;

@@ -201,6 +201,10 @@ class _HomePageState extends State<HomePage> {
             ReadingSection(compact: true, onOpen: () => widget.onGoTab('readings')),
             const SizedBox(height: 10),
           ],
+          if (m.contains('prayer')) ...[
+            const PrayerSection(),
+            const SizedBox(height: 10),
+          ],
           Text(
             t('announcements'),
             style: th.titleMedium?.copyWith(fontWeight: FontWeight.w700),

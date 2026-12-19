@@ -118,14 +118,6 @@ class PrayerSection extends StatelessWidget {
             const SizedBox(height: 8),
             Text(p['body'] as String),
           ],
-          if (s.config.modules.contains('requests')) ...[
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              icon: const Icon(Icons.volunteer_activism_outlined),
-              label: Text(t('sendPrayer')),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PrayerRequestPage())),
-            ),
-          ],
         ]),
       ),
     );

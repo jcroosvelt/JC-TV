@@ -120,6 +120,21 @@ void dailyTests() {
     expect(find.text('Jean 3, 16-18'), findsOneWidget);
   });
 
+  testWidgets('toucher la date ouvre un calendrier pour choisir un jour', (t) async {
+    final s = await boot(t, cfg: readingCfg());
+    await s.signIn('a@b.c', 'bon-mot-de-passe');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Lectures'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('2026-12-20'));
+    await t.pumpAndSettle();
+    expect(find.text('22'), findsOneWidget);
+    await t.tap(find.text('22'));
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    expect(find.text('2026-12-22'), findsOneWidget);
+  });
+
   testWidgets('rubrique Prière : prière du jour affichée', (t) async {
     final s = await boot(t, cfg: readingCfg());
     await s.signIn('a@b.c', 'bon-mot-de-passe');
