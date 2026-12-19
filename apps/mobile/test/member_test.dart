@@ -96,9 +96,7 @@ void main() {
   testWidgets('assistance pastorale : avertissement d\'urgence, contact obligatoire si téléphone', (t) async {
     final sent = <Map<String, dynamic>>[];
     await open(t, ['home', 'pastoral'], sent: sent);
-    await t.tap(find.text('Profil').last);
-    await t.pumpAndSettle();
-    await t.tap(find.text('Assistance pastorale'));
+    await t.tap(find.text('Pastorale'));
     await t.pumpAndSettle();
     expect(find.textContaining('pas un service d\'urgence'), findsOneWidget);
     await t.enterText(find.byType(TextField).at(0), 'Baptême');

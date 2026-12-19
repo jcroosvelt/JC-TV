@@ -49,9 +49,6 @@ void main() {
     await t.pumpAndSettle();
     await s.signIn('a@b.c', 'bon-mot-de-passe');
     await t.pumpAndSettle();
-    await t.tap(find.text('Profil').last);
-    await t.pumpAndSettle();
-    await t.scrollUntilVisible(find.text('Boutique'), 300, scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('Boutique'));
     await t.pumpAndSettle();
     expect(find.text('Cierge pascal'), findsOneWidget);
@@ -106,9 +103,6 @@ void main() {
     await t.pumpAndSettle();
     await s.signIn('a@b.c', 'bon-mot-de-passe');
     await t.pumpAndSettle();
-    await t.tap(find.text('Profil').last);
-    await t.pumpAndSettle();
-    await t.scrollUntilVisible(find.text('Faire un don'), 300, scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('Faire un don'));
     await t.pumpAndSettle();
     expect(find.text('Payer en ligne'), findsOneWidget);

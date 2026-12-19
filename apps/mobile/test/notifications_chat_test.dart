@@ -22,9 +22,7 @@ void main() {
     await t.pumpAndSettle();
     await s.signIn('a@b.c', 'bon-mot-de-passe');
     await t.pumpAndSettle();
-    await t.tap(find.text('Profil').last);
-    await t.pumpAndSettle();
-    await t.tap(find.text('Notifications'));
+    await t.tap(find.byTooltip('Notifications'));
     await t.pumpAndSettle();
     expect(find.text('Retraite samedi'), findsOneWidget);
     expect(find.textContaining('Départ à 8 h.'), findsOneWidget);

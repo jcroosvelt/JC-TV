@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../notifications/notifications_page.dart';
 import '../shop/shop_pages.dart';
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
@@ -541,7 +540,6 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final t = Strings(s.lang);
-    final m = s.config.modules;
     final th = Theme.of(context).textTheme;
     final user = (s.me?['user'] as Map?)?['email'] ?? '';
     final cs = Theme.of(context).colorScheme;
@@ -561,6 +559,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ]),
           ),
         );
+    final m = s.config.modules;
     Widget link(IconData icon, String label, Widget page) => ListTile(
           contentPadding: EdgeInsets.zero,
           dense: true,
@@ -657,14 +656,12 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
       ]),
-      section(t('mySpace'), [
-        link(Icons.notifications_none, t('notifications'), const NotificationsPage()),
-        if (m.contains('shop')) link(Icons.storefront_outlined, t('shop'), const ShopPage()),
-        if (m.contains('donations')) link(Icons.favorite_border, t('donate'), const DonatePage()),
-        if (m.contains('shop') || m.contains('donations')) link(Icons.receipt_long_outlined, t('myOrders'), const MyOrdersPage()),
-        if (m.contains('requests') || m.contains('pastoral')) link(Icons.inbox_outlined, t('myRequests'), const MyRequestsPage()),
-        if (m.contains('pastoral')) link(Icons.volunteer_activism_outlined, t('pastoral'), const PastoralRequestPage()),
-      ]),
+      // Le reste (notifications, dons, boutique, pastorale…) est déjà sur l'accueil : ici seulement les suivis personnels.
+      if (m.contains('shop') || m.contains('donations') || m.contains('requests') || m.contains('pastoral'))
+        section(t('mySpace'), [
+          if (m.contains('shop') || m.contains('donations')) link(Icons.receipt_long_outlined, t('myOrders'), const MyOrdersPage()),
+          if (m.contains('requests') || m.contains('pastoral')) link(Icons.inbox_outlined, t('myRequests'), const MyRequestsPage()),
+        ]),
       section(t('privacy'), [
       const LegalLinks(withDeletion: true),
       const SizedBox(height: 8),
