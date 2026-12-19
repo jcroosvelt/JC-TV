@@ -130,6 +130,24 @@ void dailyTests() {
     expect(find.text('Seigneur, merci.'), findsOneWidget);
   });
 
+  testWidgets('rubrique Prière : bibliothèque de prières par catégorie sous la prière du jour', (t) async {
+    t.view.physicalSize = const Size(800, 3200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final s = await boot(t, cfg: readingCfg());
+    await s.signIn('a@b.c', 'bon-mot-de-passe');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Prière').last);
+    await t.pumpAndSettle();
+    expect(find.text('Prières catholiques'), findsOneWidget);
+    expect(find.text('Prières essentielles'), findsOneWidget);
+    expect(find.text('Mariales'), findsOneWidget);
+    expect(find.text('Texte saisi par l\'église.'), findsNothing);   // repliée
+    await t.tap(find.text('Prière modèle'));
+    await t.pumpAndSettle();
+    expect(find.text('Texte saisi par l\'église.'), findsOneWidget);
+  });
+
   testWidgets('lectures AELF structurées : contexte liturgique, 1re lecture, psaume, 2e lecture le dimanche, évangile', (t) async {
     t.view.physicalSize = const Size(800, 3200);
     t.view.devicePixelRatio = 1;

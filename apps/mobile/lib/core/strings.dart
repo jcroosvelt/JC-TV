@@ -74,7 +74,7 @@ class Strings {
       'f_charity': 'Œuvres de charité',
       'f_other': 'Autre',
       'bible': 'Bible', 'oldTestament': 'Ancien Testament', 'newTestament': 'Nouveau Testament', 'searchBible': 'Rechercher dans la Bible', 'noResults': 'Aucun résultat.', 'bibleUnavailable': 'La Bible n\'est pas disponible dans cette version de l\'application.', 'licenseLabel': 'Licence', 'previousChapter': 'Chapitre précédent', 'nextChapter': 'Chapitre suivant',
-      'readingOfDay': 'Lecture du jour', 'prayerOfDay': 'Prière du jour', 'meditation': 'Méditation', 'commentary': 'Commentaire', 'by': 'par', 'translationLabel': 'Traduction', 'sourceLabel': 'Source', 'noReading': 'Pas de lecture pour ce jour.', 'noPrayer': 'Pas de prière pour ce jour.', 'previousDay': 'Jour précédent', 'nextDay': 'Jour suivant', 'today': 'Aujourd\'hui',
+      'readingOfDay': 'Lecture du jour', 'prayerOfDay': 'Prière du jour', 'prayerLibrary': 'Prières catholiques', 'noLibrary': 'Les prières seront bientôt disponibles.', 'meditation': 'Méditation', 'commentary': 'Commentaire', 'by': 'par', 'translationLabel': 'Traduction', 'sourceLabel': 'Source', 'noReading': 'Pas de lecture pour ce jour.', 'noPrayer': 'Pas de prière pour ce jour.', 'previousDay': 'Jour précédent', 'nextDay': 'Jour suivant', 'today': 'Aujourd\'hui',
       'home': 'Accueil', 'live': 'Direct', 'prayer': 'Prière', 'activities': 'Activités', 'profile': 'Profil',
       'announcements': 'Annonces', 'noAnnouncements': 'Aucune annonce pour le moment.',
       'urgent': 'Urgent', 'signIn': 'Se connecter', 'email': 'Adresse e-mail', 'password': 'Mot de passe',

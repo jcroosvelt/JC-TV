@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, css } from "../ui";
 import { ShopPanel } from "./shop-panel";
+import { PrayersPanel } from "./prayers-panel";
 
 type Me = { user: { displayName: string }; role: string; permissions: string[] };
 type Cfg = { name: string; theme: { primary?: string; secondary?: string }; languages: string[]; enabledModules: string[]; registrationOpen?: boolean };
@@ -99,6 +100,7 @@ export default function Dashboard() {
   const tabs: Tab[] = ([
     { key: "accueil", label: "Tableau de bord", icon: I.home, show: true },
     { key: "lecture", label: "Lecture et prière du jour", icon: I.book, show: can("content.write") },
+    { key: "prieres", label: "Bibliothèque de prières", icon: I.heart, show: can("content.write") },
     { key: "annonces", label: "Annonces", icon: I.bell, show: true },
     { key: "evenements", label: "Événements", icon: I.cal, show: can("content.write") },
     { key: "groupes", label: "Groupes et ministères", icon: I.users, show: can("content.write") },
@@ -138,6 +140,7 @@ export default function Dashboard() {
       </section>}
       {can("content.write") && <DailyForm onSave={(kind, date, b) => run(() => api(`/api/admin/daily/${kind}/${date}`, { method: "PUT", body: JSON.stringify(b) }), kind === "reading" ? "Lecture enregistrée." : "Prière enregistrée.")} />}
       </>}
+      {tab === "prieres" && can("content.write") && <PrayersPanel api={api} run={run} />}
       {tab === "annonces" && <>
       {can("content.write") && <AnnouncementForm onCreate={(b) => run(() => api("/api/announcements", { method: "POST", body: JSON.stringify(b) }), "Annonce enregistrée.")} />}
       <section className="card">

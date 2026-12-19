@@ -43,6 +43,11 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
       case 'GET /api/auth/me': return authed ? j({'user': {'id': 'u-marie', 'displayName': 'Marie', 'email': 'marie@test.fr'}, 'role': 'member', 'permissions': []}) : j({'error': 'x'}, 401);
       case 'GET /api/announcements':
         return authed ? j(anns ?? [{'id': '1', 'title': 'Culte dimanche', 'body': 'À 9h', 'urgent': true}]) : j({'error': 'x'}, 401);
+      case 'GET /api/prayers':
+        return authed ? j([
+          {'id': 'l1', 'title': 'Prière modèle', 'category': 'Prières essentielles', 'body': 'Texte saisi par l\'église.', 'sortOrder': 0, 'status': 'published'},
+          {'id': 'l2', 'title': 'Autre prière', 'category': 'Mariales', 'body': 'Autre texte.', 'sortOrder': 0, 'status': 'published'},
+        ]) : j({'error': 'x'}, 401);
       case 'GET /api/daily':
         if (!authed) return j({'error': 'x'}, 401);
         final d = req.url.queryParameters['date'] ?? '2026-12-20';

@@ -13,9 +13,21 @@ class PrayerPage extends StatefulWidget {
 }
 
 class _PrayerPageState extends State<PrayerPage> {
+  List<Map<String, dynamic>> _library = [];
+  bool _libLoaded = false;
+
+  Future<void> _loadLibrary() async {
+    try {
+      final r = await context.read<AppState>().api.call('GET', '/api/prayers') as List;
+      if (mounted) setState(() => _library = r.cast<Map<String, dynamic>>());
+    } catch (_) {/* la bibliothèque est facultative */}
+    if (mounted) setState(() => _libLoaded = true);
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadLibrary();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final s = context.read<AppState>();
       if (s.daily == null) s.loadDaily();
@@ -29,10 +41,14 @@ class _PrayerPageState extends State<PrayerPage> {
     final p = (s.daily?['prayer'] as Map?)?.cast<String, dynamic>();
     final th = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(t('prayerOfDay'))),
+      appBar: AppBar(title: Text(t('prayer'))),
       body: RefreshIndicator(
-      onRefresh: () => s.loadDaily(s.daily?['date'] as String?),
+      onRefresh: () async {
+        await s.loadDaily(s.daily?['date'] as String?);
+        await _loadLibrary();
+      },
       child: ListView(padding: const EdgeInsets.all(16), children: [
+        Text(t('prayerOfDay'), style: th.headlineSmall),
         const DayNav(),
         if (s.dailyOffline) const OfflineNotice(section: 'daily'),
         if (p == null && !s.dailyOffline) Text(t('noPrayer')) else if (p != null) ...[
@@ -48,9 +64,37 @@ class _PrayerPageState extends State<PrayerPage> {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PrayerRequestPage())),
           ),
         ],
+        const SizedBox(height: 28),
+        Text(t('prayerLibrary'), style: th.headlineSmall),
+        const SizedBox(height: 8),
+        if (_libLoaded && _library.isEmpty) Text(t('noLibrary')),
+        for (final c in _categories()) ...[
+          Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(c, style: th.titleMedium?.copyWith(color: Theme.of(context).colorScheme.primary))),
+          for (final p in _library.where((x) => x['category'] == c))
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ExpansionTile(
+                shape: const Border(),
+                collapsedShape: const Border(),
+                title: Text(p['title'] as String),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                children: [SelectableText(p['body'] as String)],
+              ),
+            ),
+        ],
       ]),
       ),
     );
+  }
+
+  List<String> _categories() {
+    final out = <String>[];
+    for (final p in _library) {
+      final c = p['category'] as String;
+      if (!out.contains(c)) out.add(c);
+    }
+    return out;
   }
 }
 
