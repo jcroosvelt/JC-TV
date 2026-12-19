@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { AuthError, validateSession, type SessionInfo } from "./auth";
 import { resolveChurchId } from "./db";
 
+import { rateLimit } from "./rate-limit";
 export const COOKIE = "jctv_session";
 
 export async function currentChurchId(): Promise<string> {
@@ -46,4 +47,16 @@ export function handle(fn: (req: Request) => Promise<Response>) {
 export function sessionCookie(token: string, expires: Date) {
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   return `${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Expires=${expires.toUTCString()}${secure}`;
+}
+
+/** Adresse du client telle que transmise par Vercel (l'en-tête est écrasé par la plateforme, donc non falsifiable de l'extérieur). */
+export function clientIp(req: Request): string {
+  const f = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip")?.trim() || "inconnue";
+  return f.slice(0, 64);
+}
+
+/** Limite par adresse IP et par action, avant tout travail (base, hachage). Compteur par instance : voir docs/DEPLOYMENT.md pour la limite globale du pare-feu Vercel. */
+export function throttleIp(req: Request, action: string, max: number, windowMs: number) {
+  const r = rateLimit(`ip:${action}:${clientIp(req)}`, max, windowMs);
+  if (!r.ok) throw new AuthError(429, `Trop de tentatives. Réessayez dans ${r.retryAfterSec} s.`);
 }

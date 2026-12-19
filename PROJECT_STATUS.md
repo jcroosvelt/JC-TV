@@ -25,9 +25,10 @@
 | 12C | Lectures du jour synchronisées depuis l'AELF (zone romain) | Livré, activé par défaut ; usage non commercial sans accord écrit, décision du propriétaire (docs/LECTIONNAIRE.md) |
 | 13 | Mode hors ligne : cache de contenus autorisés, indicateurs de fraîcheur, actions sensibles réservées au réseau | Livré : 7 tests Flutter. Non fait : cache de la Bible déjà embarquée (inutile), file d'actions différées (volontairement absente, ADR-017), cache des groupes, essai sur appareil réel (voir ADR-017) |
 | 9C | Radio en arrière-plan (service de premier plan, notification), bouton radio sur l'accueil | Livré (tests avec faux moteur ; essai sur appareil réel à faire) |
-| 14 | Durcissement et tests | Livré en partie : audit d'isolation automatique, index (0012 appliquée sur Neon), CSP/HSTS, dépendances sans alerte, tests d'accessibilité, sauvegarde/restauration testée en local. Non fait : limitation par IP, test de charge, TalkBack réel, restauration sur Neon (voir docs/SECURITY.md) |
+| 14 | Durcissement et tests | Livré en partie : audit d'isolation automatique, index (0012 appliquée sur Neon), CSP/HSTS, dépendances sans alerte, tests d'accessibilité, sauvegarde/restauration testée en local. Limitation par IP livrée au Lot 17. Non fait : test de charge, TalkBack réel, restauration sur Neon (voir docs/SECURITY.md) |
 | 12D | Mur de prière communautaire (pseudo, commentaires, « Je vais prier pour vous »), bibliothèque de prières administrable (33 prières importées) | Livré (migrations 0015, 0016) |
 | 16 | Équipe et membres : liste, recherche, changement de rôle, suspension/rétablissement (sessions fermées), garde-fous anti-élévation de privilèges, journal d'audit | Livré (4 tests serveur ; aucune migration). Invitations par e-mail toujours en attente du fournisseur d'e-mails |
+| 17 | Limitation par adresse IP : connexion 30/min, inscription 10/10 min, acceptation d'invitation 10/10 min (en plus du verrouillage par compte) | Livré (2 tests). Compteur par instance serverless : limite globale à régler dans le pare-feu Vercel (docs/DEPLOYMENT.md) |
 | 15 | Préproduction et publication | **En cours** : CI au vert, production en ligne, pages légales publiques et suppression de compte livrées ; reste clé de signature, compte Play, Firebase, essais sur téléphone (docs/RELEASE.md) |
 
 ## Décisions confirmées

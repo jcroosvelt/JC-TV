@@ -2,6 +2,7 @@
 
 ## [Non publié]
 ### Corrigé
+- Lot 17 : limitation par adresse IP sur la connexion (30/min), l'inscription et l'acceptation d'invitation (10 par 10 min), réponse 429 avec délai ; +2 tests serveur.
 - Lot 16 : onglet « Équipe et membres » du tableau de bord (liste, recherche, changement de rôle, suspension et rétablissement d'accès) ; un membre ne peut ni se modifier lui-même, ni attribuer ou modifier un rôle plus puissant que le sien ; actions tracées dans le journal d'audit ; +4 tests serveur.
 - Tableau de bord mobile : le menu latéral défile (« Réglages » n’était plus accessible) et la page derrière ne bouge plus quand le menu est ouvert.
 
