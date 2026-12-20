@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import 'live_chat.dart';
@@ -36,11 +35,12 @@ class YoutubeSurface extends StatefulWidget {
 class _YoutubeSurfaceState extends State<YoutubeSurface> {
   late final YoutubePlayerController _c;
   late final String _id;
+  bool _playing = false;
   @override
   void initState() {
     super.initState();
     _id = youtubeVideoId(widget.item['playbackUrl'] as String)!;
-    _c = YoutubePlayerController.fromVideoId(videoId: _id, autoPlay: false, params: const YoutubePlayerParams(showFullscreenButton: true, strictRelatedVideos: true));
+    _c = YoutubePlayerController.fromVideoId(videoId: _id, autoPlay: false, params: const YoutubePlayerParams(showControls: false, showFullscreenButton: false, strictRelatedVideos: true, enableKeyboard: false));
   }
 
   @override
@@ -51,13 +51,26 @@ class _YoutubeSurfaceState extends State<YoutubeSurface> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Strings(context.read<AppState>().lang);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      YoutubePlayer(controller: _c, aspectRatio: 16 / 9),
-      TextButton.icon(
-        onPressed: () => launchUrl(Uri.parse('https://www.youtube.com/watch?v=$_id'), mode: LaunchMode.externalApplication),
-        icon: const Icon(Icons.open_in_new, size: 18),
-        label: Text(t('openYoutube')),
+    // Aucune mention ni lien vers la source : commandes YouTube masquées, commandes propres à l'app (lecture/pause).
+    return Stack(alignment: Alignment.center, children: [
+      IgnorePointer(child: YoutubePlayer(controller: _c, aspectRatio: 16 / 9)),
+      Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _playing ? _c.pauseVideo() : _c.playVideo(),
+          child: StreamBuilder<YoutubePlayerValue>(
+            stream: _c.stream,
+            initialData: _c.value,
+            builder: (_, snap) {
+              _playing = snap.data?.playerState == PlayerState.playing || snap.data?.playerState == PlayerState.buffering;
+              return AnimatedOpacity(
+                opacity: _playing ? 0 : 1,
+                duration: const Duration(milliseconds: 200),
+                child: const Center(child: CircleAvatar(radius: 32, backgroundColor: Colors.black54, child: Icon(Icons.play_arrow, size: 40, color: Colors.white))),
+              );
+            },
+          ),
+        ),
       ),
     ]);
   }
