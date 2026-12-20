@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
@@ -24,7 +25,7 @@ String? youtubeVideoId(String url) {
   return id != null && RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(id) ? id : null;
 }
 
-/// Lecteur YouTube officiel intégré (direct ou replay) + lien de secours vers YouTube.
+/// Lecteur intégré (direct ou replay) : commandes de la source masquées, commandes propres à l'app (lecture/pause, plein écran paysage).
 class YoutubeSurface extends StatefulWidget {
   final Map<String, dynamic> item;
   const YoutubeSurface({super.key, required this.item});
@@ -32,15 +33,61 @@ class YoutubeSurface extends StatefulWidget {
   State<YoutubeSurface> createState() => _YoutubeSurfaceState();
 }
 
+YoutubePlayerController _newController(String id, {double start = 0, bool autoPlay = false}) => YoutubePlayerController.fromVideoId(
+    videoId: id, autoPlay: autoPlay, startSeconds: start,
+    params: const YoutubePlayerParams(showControls: false, showFullscreenButton: false, strictRelatedVideos: true, enableKeyboard: false));
+
+/// Zone de lecture + commandes de l'app (toucher = lecture/pause ; bouton en bas à droite = plein écran / quitter le plein écran).
+class _PlayerView extends StatelessWidget {
+  final YoutubePlayerController controller;
+  final bool fullscreen;
+  final VoidCallback onFullscreen;
+  const _PlayerView({required this.controller, required this.fullscreen, required this.onFullscreen});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<YoutubePlayerValue>(
+      stream: controller.stream,
+      initialData: controller.value,
+      builder: (_, snap) {
+        final st = snap.data?.playerState;
+        final playing = st == PlayerState.playing || st == PlayerState.buffering;
+        return Stack(alignment: Alignment.center, children: [
+          IgnorePointer(child: YoutubePlayer(controller: controller, aspectRatio: 16 / 9)),
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => playing ? controller.pauseVideo() : controller.playVideo(),
+              child: AnimatedOpacity(
+                opacity: playing ? 0 : 1,
+                duration: const Duration(milliseconds: 200),
+                child: const Center(child: CircleAvatar(radius: 32, backgroundColor: Colors.black54, child: Icon(Icons.play_arrow, size: 40, color: Colors.white))),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 4,
+            bottom: 4,
+            child: IconButton(
+              tooltip: fullscreen ? 'Quitter le plein écran' : 'Plein écran',
+              onPressed: onFullscreen,
+              icon: Icon(fullscreen ? Icons.fullscreen_exit : Icons.fullscreen, color: Colors.white, size: 30, shadows: const [Shadow(blurRadius: 6, color: Colors.black87)]),
+            ),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
 class _YoutubeSurfaceState extends State<YoutubeSurface> {
   late final YoutubePlayerController _c;
   late final String _id;
-  bool _playing = false;
   @override
   void initState() {
     super.initState();
     _id = youtubeVideoId(widget.item['playbackUrl'] as String)!;
-    _c = YoutubePlayerController.fromVideoId(videoId: _id, autoPlay: false, params: const YoutubePlayerParams(showControls: false, showFullscreenButton: false, strictRelatedVideos: true, enableKeyboard: false));
+    _c = _newController(_id);
   }
 
   @override
@@ -49,31 +96,57 @@ class _YoutubeSurfaceState extends State<YoutubeSurface> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // Aucune mention ni lien vers la source : commandes YouTube masquées, commandes propres à l'app (lecture/pause).
-    return Stack(alignment: Alignment.center, children: [
-      IgnorePointer(child: YoutubePlayer(controller: _c, aspectRatio: 16 / 9)),
-      Positioned.fill(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _playing ? _c.pauseVideo() : _c.playVideo(),
-          child: StreamBuilder<YoutubePlayerValue>(
-            stream: _c.stream,
-            initialData: _c.value,
-            builder: (_, snap) {
-              _playing = snap.data?.playerState == PlayerState.playing || snap.data?.playerState == PlayerState.buffering;
-              return AnimatedOpacity(
-                opacity: _playing ? 0 : 1,
-                duration: const Duration(milliseconds: 200),
-                child: const Center(child: CircleAvatar(radius: 32, backgroundColor: Colors.black54, child: Icon(Icons.play_arrow, size: 40, color: Colors.white))),
-              );
-            },
-          ),
-        ),
-      ),
-    ]);
+  Future<void> _fullscreen() async {
+    final playing = _c.value.playerState == PlayerState.playing;
+    final start = await _c.currentTime;
+    await _c.pauseVideo();
+    if (!mounted) return;
+    final back = await Navigator.of(context).push<double>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _FullscreenPlayer(id: _id, start: start, autoPlay: playing)));
+    if (back != null) await _c.seekTo(seconds: back, allowSeekAhead: true);   // pour un replay : reprend où le plein écran s'est arrêté
   }
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(aspectRatio: 16 / 9, child: _PlayerView(controller: _c, fullscreen: false, onFullscreen: _fullscreen));
+}
+
+/// Plein écran : paysage, barres système masquées ; à la sortie, retour à l'orientation libre.
+class _FullscreenPlayer extends StatefulWidget {
+  final String id;
+  final double start;
+  final bool autoPlay;
+  const _FullscreenPlayer({required this.id, required this.start, required this.autoPlay});
+  @override
+  State<_FullscreenPlayer> createState() => _FullscreenPlayerState();
+}
+
+class _FullscreenPlayerState extends State<_FullscreenPlayer> {
+  late final YoutubePlayerController _c = _newController(widget.id, start: widget.start, autoPlay: widget.autoPlay);
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  Future<void> _close() async {
+    final t = await _c.currentTime;
+    if (mounted) Navigator.of(context).pop(t);
+  }
+
+  @override
+  void dispose() {
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _c.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) { if (!didPop) _close(); },
+        child: Scaffold(backgroundColor: Colors.black, body: Center(child: AspectRatio(aspectRatio: 16 / 9, child: _PlayerView(controller: _c, fullscreen: true, onFullscreen: _close)))),
+      );
 }
 
 class MediaPage extends StatefulWidget {
