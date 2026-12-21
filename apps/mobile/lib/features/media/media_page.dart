@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -37,46 +38,86 @@ YoutubePlayerController _newController(String id, {double start = 0, bool autoPl
     videoId: id, autoPlay: autoPlay, startSeconds: start,
     params: const YoutubePlayerParams(showControls: false, showFullscreenButton: false, strictRelatedVideos: true, enableKeyboard: false));
 
-/// Zone de lecture + commandes de l'app (toucher = lecture/pause ; bouton en bas à droite = plein écran / quitter le plein écran).
-class _PlayerView extends StatelessWidget {
+/// Zone de lecture + commandes de l'app (toucher = lecture/pause ; bouton en bas à droite = plein écran / quitter).
+/// À l'arrêt, au chargement et pendant les premières secondes de lecture, un écran de l'app recouvre le lecteur
+/// (titre du média + bouton lecture) : l'habillage du lecteur intégré n'est jamais montré.
+class _PlayerView extends StatefulWidget {
   final YoutubePlayerController controller;
+  final String title;
   final bool fullscreen;
   final VoidCallback onFullscreen;
-  const _PlayerView({required this.controller, required this.fullscreen, required this.onFullscreen});
+  const _PlayerView({required this.controller, required this.title, required this.fullscreen, required this.onFullscreen});
+  @override
+  State<_PlayerView> createState() => _PlayerViewState();
+}
+
+class _PlayerViewState extends State<_PlayerView> {
+  bool _covered = true;
+  Timer? _hold;
+  StreamSubscription<YoutubePlayerValue>? _sub;
+  bool _wasPlaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = widget.controller.stream.listen((v) {
+      final playing = v.playerState == PlayerState.playing;
+      if (playing == _wasPlaying) return;
+      _wasPlaying = playing;
+      _hold?.cancel();
+      if (playing) {
+        _hold = Timer(const Duration(milliseconds: 2500), () { if (mounted) setState(() => _covered = false); });
+      } else if (!_covered && mounted) {
+        setState(() => _covered = true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    _sub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<YoutubePlayerValue>(
-      stream: controller.stream,
-      initialData: controller.value,
-      builder: (_, snap) {
-        final st = snap.data?.playerState;
-        final playing = st == PlayerState.playing || st == PlayerState.buffering;
-        return Stack(alignment: Alignment.center, children: [
-          IgnorePointer(child: YoutubePlayer(controller: controller, aspectRatio: 16 / 9)),
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => playing ? controller.pauseVideo() : controller.playVideo(),
-              child: AnimatedOpacity(
-                opacity: playing ? 0 : 1,
-                duration: const Duration(milliseconds: 200),
-                child: const Center(child: CircleAvatar(radius: 32, backgroundColor: Colors.black54, child: Icon(Icons.play_arrow, size: 40, color: Colors.white))),
-              ),
+    final c = widget.controller;
+    return Stack(fit: StackFit.expand, children: [
+      IgnorePointer(child: YoutubePlayer(controller: c, aspectRatio: 16 / 9)),
+      Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _wasPlaying ? c.pauseVideo() : c.playVideo(),
+          child: AnimatedOpacity(
+            opacity: _covered ? 1 : 0,
+            duration: const Duration(milliseconds: 250),
+            child: Container(
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0B1B3F), Color(0xFF1F3A8A)])),
+              padding: const EdgeInsets.all(16),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const CircleAvatar(radius: 32, backgroundColor: Colors.white24, child: Icon(Icons.play_arrow, size: 40, color: Colors.white)),
+                const SizedBox(height: 12),
+                Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+              ]),
             ),
           ),
-          Positioned(
-            right: 4,
-            bottom: 4,
-            child: IconButton(
-              tooltip: fullscreen ? 'Quitter le plein écran' : 'Plein écran',
-              onPressed: onFullscreen,
-              icon: Icon(fullscreen ? Icons.fullscreen_exit : Icons.fullscreen, color: Colors.white, size: 30, shadows: const [Shadow(blurRadius: 6, color: Colors.black87)]),
-            ),
+        ),
+      ),
+      Positioned(
+        right: 4,
+        bottom: 4,
+        child: Material(
+          color: Colors.black45,
+          shape: const CircleBorder(),
+          child: IconButton(
+            tooltip: widget.fullscreen ? 'Quitter le plein écran' : 'Plein écran',
+            onPressed: widget.onFullscreen,
+            icon: Icon(widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen, color: Colors.white, size: 28),
           ),
-        ]);
-      },
-    );
+        ),
+      ),
+    ]);
   }
 }
 
@@ -101,20 +142,21 @@ class _YoutubeSurfaceState extends State<YoutubeSurface> {
     final start = await _c.currentTime;
     await _c.pauseVideo();
     if (!mounted) return;
-    final back = await Navigator.of(context).push<double>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _FullscreenPlayer(id: _id, start: start, autoPlay: playing)));
+    final back = await Navigator.of(context).push<double>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _FullscreenPlayer(id: _id, title: widget.item['title'] as String? ?? '', start: start, autoPlay: playing)));
     if (back != null) await _c.seekTo(seconds: back, allowSeekAhead: true);   // pour un replay : reprend où le plein écran s'est arrêté
   }
 
   @override
-  Widget build(BuildContext context) => AspectRatio(aspectRatio: 16 / 9, child: _PlayerView(controller: _c, fullscreen: false, onFullscreen: _fullscreen));
+  Widget build(BuildContext context) => AspectRatio(aspectRatio: 16 / 9, child: _PlayerView(controller: _c, title: widget.item['title'] as String? ?? '', fullscreen: false, onFullscreen: _fullscreen));
 }
 
 /// Plein écran : paysage, barres système masquées ; à la sortie, retour à l'orientation libre.
 class _FullscreenPlayer extends StatefulWidget {
   final String id;
+  final String title;
   final double start;
   final bool autoPlay;
-  const _FullscreenPlayer({required this.id, required this.start, required this.autoPlay});
+  const _FullscreenPlayer({required this.id, required this.title, required this.start, required this.autoPlay});
   @override
   State<_FullscreenPlayer> createState() => _FullscreenPlayerState();
 }
@@ -145,7 +187,7 @@ class _FullscreenPlayerState extends State<_FullscreenPlayer> {
   Widget build(BuildContext context) => PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) { if (!didPop) _close(); },
-        child: Scaffold(backgroundColor: Colors.black, body: Center(child: AspectRatio(aspectRatio: 16 / 9, child: _PlayerView(controller: _c, fullscreen: true, onFullscreen: _close)))),
+        child: Scaffold(backgroundColor: Colors.black, body: Center(child: AspectRatio(aspectRatio: 16 / 9, child: _PlayerView(controller: _c, title: widget.title, fullscreen: true, onFullscreen: _close)))),
       );
 }
 
