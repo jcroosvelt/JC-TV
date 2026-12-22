@@ -44,8 +44,8 @@ echo "Église : $slug | nom : $app_name | id : $app_id | API : $api | signature 
 
 cd "$root/apps/mobile"
 # Taille : on exclut x86_64 (émulateurs PC uniquement) et on sépare les symboles de débogage.
-# Par défaut : ARM 64 bits seul (≈ 22 Mo ; tous les téléphones depuis ~2017). Anciens téléphones 32 bits : ABIS=android-arm (≈ 20 Mo). Les deux ensemble : ABIS=android-arm,android-arm64 (≈ 38 Mo).
-abis="${ABIS:-android-arm64}"
+# Par défaut : APK UNIVERSEL (ARM 32 + 64 bits, ≈ 38 Mo) : exigence du propriétaire. Variantes plus légères, à titre d'essai seulement : ABIS=android-arm64 (≈ 22 Mo) ou ABIS=android-arm (≈ 20 Mo).
+abis="${ABIS:-android-arm,android-arm64}"
 filters=""; for a in ${abis//,/ }; do case "$a" in android-arm) f=armeabi-v7a;; android-arm64) f=arm64-v8a;; android-x64) f=x86_64;; *) echo "ABI inconnue : $a" >&2; exit 2;; esac; filters="${filters:+$filters,}$f"; done
 export CHURCH_ABI_FILTERS="$filters"
 symbols="$root/dist/$slug/symbols"; mkdir -p "$symbols"   # à conserver pour lire les rapports de plantage
