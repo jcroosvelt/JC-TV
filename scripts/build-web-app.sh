@@ -15,6 +15,7 @@ flutter build web --release --base-href /app/ --pwa-strategy=none --no-web-resou
 out="$root/apps/admin/public/app"; rm -rf "$out"; mkdir -p "$out"
 cp -r build/web/. "$out/"
 mv "$out/index.html" "$out/app-shell.html"          # servi par /pwa/index avec le nom de l'église
+rm -f "$out/assets/assets/church/logo.jpg"   # le logo vient du serveur de chaque église
 rm -f "$out/manifest.json" "$out/flutter.js.map" "$out/version.json"
 # CanvasKit : on garde ce que les navigateurs d'iPhone et Android chargent (variante complète + variante « chromium ») ; on retire skwasm et le profilage.
 rm -rf "$out/canvaskit/webparagraph" "$out/canvaskit/wimp."* "$out/canvaskit/skwasm"* "$out/canvaskit/profiling" "$out/canvaskit/"*.symbols "$out/canvaskit/chromium/"*.symbols

@@ -11,6 +11,13 @@ Chaque église a un dossier `churches/<slug>/church.json` :
 
 Le thème, les langues, les rubriques et le contenu ne sont PAS ici : ils sont lus au démarrage depuis le serveur (`/api/config`) et se changent depuis le tableau de bord, sans recompiler.
 
+## Créer une nouvelle église d'un coup
+```bash
+node scripts/new-church.mjs --slug saint-pierre --name "Paroisse Saint-Pierre" --app-name "Saint Pierre TV" \
+  --logo ./logo.png --api-url https://saint-pierre.vercel.app [--short "Saint-Pierre"] [--languages fr] [--build]
+```
+Crée `churches/<slug>/` : `church.json`, `logo.jpg`, icônes web, `SETUP.md` (pas à pas Neon + Vercel, sans secret) ; `--build` fabrique aussi l'APK universel. Refuse les doublons (slug, adresse, identifiant d'application). Le logo et les icônes sont copiés dans le serveur de l'église à chaque déploiement (`scripts/church-assets.mjs`, selon `CHURCH_SLUG`). L'application web (`/app`) est commune : rien à fabriquer. Le projet Neon et le projet Vercel se créent ensuite (comptes du propriétaire).
+
 ## Fabriquer l'app d'une église
 ```bash
 scripts/build-church-app.sh demo          # APK (installation directe)
@@ -29,8 +36,8 @@ scripts/build-church-app.sh demo
 **Sauvegardez chaque clé et son mot de passe dans un endroit sûr.** Perdue, elle ne peut pas être remplacée : les utilisateurs ne pourraient plus mettre l'app à jour.
 
 ## Taille et compatibilité
-Par défaut, ~30 Mo, ARM 32 + 64 bits, Android 7.0 et plus (ADR-009).
-`ABIS=android-arm64 scripts/build-church-app.sh demo` : ~17 Mo, téléphones 64 bits seulement.
+Par défaut : APK **universel** (ARM 32 + 64 bits), ~38 Mo, Android 7.0 et plus (exigence du propriétaire).
+`ABIS=android-arm64 scripts/build-church-app.sh demo` : ~22 Mo, téléphones 64 bits seulement (essai, pas pour distribuer).
 `ABIS=android-arm,android-arm64,android-x64 scripts/build-church-app.sh demo` : ~48 Mo, ajoute les appareils x86.
 Conservez `dist/<slug>/symbols/` de chaque version publiée.
 

@@ -8,6 +8,7 @@
 - Tableau de bord mobile : le menu latéral défile (« Réglages » n’était plus accessible) et la page derrière ne bouge plus quand le menu est ouvert. Profil : la section de raccourcis « Mon espace » (doublon de l’accueil) est retirée ; il reste « Mes suivis » (mes commandes, mes demandes).
 
 ### Ajouté
+- Création d'une église d'un coup : `node scripts/new-church.mjs` (configuration, logo normalisé, icônes Android et web, fiche `SETUP.md` Neon + Vercel, APK avec `--build`), contrôles de doublons ; chaque serveur d'église reçoit son logo et ses icônes au déploiement (`scripts/church-assets.mjs`). +3 tests.
 - Application web installable (PWA) pour iPhone et Android : le même programme sert toutes les églises à `/app` (nom, couleurs, logo lus sur le serveur de l'église), manifeste dynamique, CSP dédiée. Voir docs/PWA.md. APK : reste universel (32 + 64 bits, 38 Mo) ; `scripts/build-web-app.sh`.
 - App : la carte « Radio de l'église — Bientôt disponible » est retirée de l'accueil ; la radio n'apparaît que lorsqu'elle est à l'antenne.
 - Radio « comme une vraie radio » (migration 0023, ADR-022) : file d'attente de morceaux lus à la suite en temps réel ; on en ajoute à tout moment (ils jouent dès la fin du précédent), on retire ceux pas encore passés ; la radio s'arrête quand la file est vide et chaque morceau joué est effacé du serveur. Remplace la liste publiée d'un bloc. +3 tests serveur.
