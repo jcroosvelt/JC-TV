@@ -1,3 +1,4 @@
+import '../../ui/church_logo_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
@@ -84,7 +85,7 @@ class _LoginPageState extends State<LoginPage> {
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Center(
                     child: ClipOval(
-                      child: Image.asset('assets/church/logo.jpg', width: 96, height: 96, fit: BoxFit.cover, alignment: const Alignment(0, -0.6), excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                      child: churchLogoImage(size: 96),
                     ),
                   ),
                   const SizedBox(height: 12),

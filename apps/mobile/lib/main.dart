@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'core/api_client.dart';
@@ -17,7 +18,7 @@ Future<void> main() async {
     await JustAudioBackend.init(channelName: 'Radio');
   } catch (_) {/* sans service audio, la radio ne jouera pas en arrière-plan mais l'application démarre */}
   final state = AppState(
-    api: ApiClient(baseUrl: BuildConfig.apiBaseUrl),
+    api: ApiClient(baseUrl: kIsWeb && BuildConfig.apiBaseUrl.isEmpty ? Uri.base.origin : BuildConfig.apiBaseUrl),
     store: SecureSessionStore(),
     radio: RadioController(backend: JustAudioBackend()),
   );

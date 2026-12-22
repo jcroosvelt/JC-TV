@@ -19,18 +19,49 @@ const csp = [
   "object-src 'none'",
 ].join("; ");
 
+/**
+ * Application web (PWA, dossier public/app) : Flutter Web a besoin de WebAssembly (CanvasKit), de scripts en ligne, de ressources « blob: »
+ * et du lecteur YouTube intégré (cadre https://www.youtube.com). Cette politique ne s'applique qu'à /app et /pwa ; le reste garde la CSP stricte.
+ */
+const appCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' https: blob: data:",
+  "font-src 'self' data:",
+  "connect-src 'self' data: blob:",
+  "worker-src 'self' blob:",
+  "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+const common = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "same-origin" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+];
+
 /** @type {import('next').NextConfig} */
 export default {
   poweredByHeader: false,
+  async rewrites() {
+    return { beforeFiles: [{ source: "/app", destination: "/pwa/index" }, { source: "/app/index.html", destination: "/pwa/index" }], afterFiles: [], fallback: [] };
+  },
   async headers() {
-    return [{ source: "/(.*)", headers: [
-      { key: "X-Content-Type-Options", value: "nosniff" },
-      { key: "X-Frame-Options", value: "DENY" },
-      { key: "Referrer-Policy", value: "same-origin" },
-      { key: "Content-Security-Policy", value: csp },
-      { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
-      { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" },
-      { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-    ] }];
+    return [
+      { source: "/((?!app(?:/|$)|pwa(?:/|$)).*)", headers: [
+        ...common,
+        { key: "Content-Security-Policy", value: csp },
+        { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" },
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+      ] },
+      { source: "/app/:path*", headers: [...common, { key: "Content-Security-Policy", value: appCsp }, { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" }] },
+      { source: "/app", headers: [...common, { key: "Content-Security-Policy", value: appCsp }, { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" }] },
+      { source: "/pwa/:path*", headers: [...common, { key: "Content-Security-Policy", value: appCsp }] },
+    ];
   },
 };

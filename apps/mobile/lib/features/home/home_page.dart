@@ -10,6 +10,7 @@ import '../bible/bible_page.dart';
 import '../daily/prayer_page.dart';
 import '../member/member_pages.dart';
 import '../member/mass_intention_page.dart';
+import '../../ui/church_logo_image.dart';
 import '../shop/shop_pages.dart';
 import '../media/radio_widgets.dart';
 import '../daily/reading_section.dart';
@@ -514,15 +515,7 @@ class _ChurchLogo extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(right: 12),
     child: ClipOval(
-      child: Image.asset(
-        'assets/church/logo.jpg',
-        width: 48,
-        height: 48,
-        fit: BoxFit.cover,
-        alignment: const Alignment(0, -0.6),
-        excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-      ),
+      child: churchLogoImage(size: 48),
     ),
   );
 }
