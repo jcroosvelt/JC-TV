@@ -8,6 +8,9 @@
 - Tableau de bord mobile : le menu latéral défile (« Réglages » n’était plus accessible) et la page derrière ne bouge plus quand le menu est ouvert. Profil : la section de raccourcis « Mon espace » (doublon de l’accueil) est retirée ; il reste « Mes suivis » (mes commandes, mes demandes).
 
 ### Ajouté
+- Notifications de l'application web (Web Push, ADR-023) : interrupteur « Notifications sur cet appareil » dans le profil (web seulement), service worker `/app/push-sw.js`, clé publique `/api/push/key`, aiguillage FCM / Web Push, adresses d'envoi limitées aux services des navigateurs, clés VAPID par église (`scripts/vapid-keys.mjs`) ; radio déclarée au système (Media Session) pour l'écran de verrouillage — **non vérifié sur un vrai iPhone**. +11 tests serveur, +4 tests app.
+- Radio : lecteur complet côté administrateur (migration 0024, ADR-024) — répétition (le morceau à l'antenne / toute la liste), « passer au morceau suivant » ; +3 tests.
+- Direct YouTube : l'app coupe quand le lecteur annonce la fin, l'onglet Direct se met à jour chaque minute, et le serveur ferme le direct après trois constats de fin (non vérifié contre YouTube réel) ; +4 tests.
 - Création d'une église d'un coup : `node scripts/new-church.mjs` (configuration, logo normalisé, icônes Android et web, fiche `SETUP.md` Neon + Vercel, APK avec `--build`), contrôles de doublons ; chaque serveur d'église reçoit son logo et ses icônes au déploiement (`scripts/church-assets.mjs`). +3 tests.
 - Application web installable (PWA) pour iPhone et Android : le même programme sert toutes les églises à `/app` (nom, couleurs, logo lus sur le serveur de l'église), manifeste dynamique, CSP dédiée. Voir docs/PWA.md. APK : reste universel (32 + 64 bits, 38 Mo) ; `scripts/build-web-app.sh`.
 - App : la carte « Radio de l'église — Bientôt disponible » est retirée de l'accueil ; la radio n'apparaît que lorsqu'elle est à l'antenne.

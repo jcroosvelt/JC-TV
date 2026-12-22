@@ -145,3 +145,13 @@
 **Contexte :** la liste publiée d'un bloc (VOD) faisait écouter chaque fidèle depuis le début ; l'église veut une vraie radio : morceaux à la suite, ajout à tout moment, arrêt quand tout est joué.
 **Décision :** playlist HLS « live » calculée côté serveur à partir d'heures de passage (`air_at`) ; fenêtre glissante ; file vide pendant 20 s = fin ; morceaux joués purgés après 90 s. Pas de nouveau service externe (Vercel + Neon).
 **Conséquences :** l'horloge du serveur fait foi ; l'ordre d'écoute est le même pour tous ; retrait d'un morceau en attente = renumérotation des suivants (jamais annoncés). Limite : stockage temporaire en base (60 Mo à la fois).
+
+## ADR-023 — Notifications de l'application web par Web Push (VAPID), sans Firebase
+**Contexte :** l'application web (PWA) doit envoyer des notifications comme l'app Android, sans compte tiers à créer.
+**Décision :** protocole Web Push standard avec clés VAPID propres à l'église (variables Vercel), bibliothèque `web-push` ; abonnement stocké comme un appareil `web` (jeton = abonnement JSON canonique) ; aiguillage FCM / Web Push d'après la forme du jeton (`routedProvider`) ; service worker limité à `/app/`, sans cache.
+**Conséquences :** adresses d'envoi limitées aux services des navigateurs (anti-SSRF) ; iOS exige l'installation sur l'écran d'accueil (≥ 16.4) ; chaque église génère ses clés (`scripts/vapid-keys.mjs`). Non vérifié sur de vrais appareils.
+
+## ADR-024 — Répétition de la radio par recopie côté serveur
+**Contexte :** l'administrateur veut un vrai lecteur (boucle d'un fichier ou de la liste) alors que les morceaux joués sont effacés (rien ne doit rester).
+**Décision :** colonne `loop_mode` ; en boucle, les originaux sont gardés et le serveur recopie les segments à la suite de la file (`loop_src` marque les copies) pour garder 45 s d'avance ; « passer au suivant » supprime la partie non annoncée du morceau et recolle la file.
+**Conséquences :** la recopie se déclenche à la lecture de la liste (pas de tâche de fond sur Vercel) ; en boucle, le son reste en base jusqu'à l'arrêt ; pas de pause ni de réorganisation.

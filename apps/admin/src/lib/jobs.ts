@@ -1,3 +1,4 @@
+import { refreshYoutubeLives } from "./youtube-live";
 import { purgeEndedAudio } from "./live-audio";
 import { withChurch } from "./db";
 import { timingSafeEqual } from "node:crypto";
@@ -26,6 +27,7 @@ export async function runJobs(churchId: string) {
     deliveriesPurged: await purgeDeliveries(churchId),
     onlinePaymentsExpired: await expirePendingOnline(churchId),
     aelfReadings: await syncAelfReadings(churchId),
+    youtubeLivesEnded: await refreshYoutubeLives(churchId).catch(() => 0),
     liveAudioPurged: await withChurch(churchId, (tx) => purgeEndedAudio(tx)),
   };
 }

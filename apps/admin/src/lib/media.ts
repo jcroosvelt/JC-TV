@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { withChurch } from "./db";
 import { isYoutubeHost, youtubeId, youtubeUrl } from "./youtube";
+import { refreshYoutubeLives } from "./youtube-live";
 import { AuthError, requirePermission, type SessionInfo } from "./auth";
 
 const httpsUrl = z.string().trim().max(2000).regex(/^https:\/\/[^\s]+$/, "Adresse https obligatoire.");
@@ -42,6 +43,7 @@ const cols = `id, kind, CASE WHEN playback_url ~ '^https://www\\.youtube\\.com/w
 export async function listMedia(actor: SessionInfo, opts: { all?: boolean; kind?: string } = {}) {
   const all = !!opts.all && actor.permissions.includes("media.write");
   if (opts.kind && !Fields.kind.safeParse(opts.kind).success) throw bad("Type inconnu.");
+  if (!opts.kind || opts.kind === "live") await refreshYoutubeLives(actor.churchId).catch(() => 0);   // ferme les directs YouTube terminés (voir youtube-live.ts)
   return withChurch(actor.churchId, async (tx) => (await tx.query(
     `SELECT ${cols} FROM media_items WHERE ($1::text IS NULL OR kind = $1) ${all ? "" : "AND status = 'published'"}
       ORDER BY (live_status = 'live') DESC NULLS LAST, COALESCE(scheduled_at, published_at, created_at) DESC LIMIT 300`, [opts.kind ?? null])).rows);
@@ -78,7 +80,7 @@ export async function updateMedia(actor: SessionInfo, id: string, raw: unknown) 
     const row = (await tx.query(
       `UPDATE media_items SET media_type = COALESCE($2,media_type), title = COALESCE($3,title), description = COALESCE($4,description),
          speaker = COALESCE($5,speaker), playback_url = COALESCE($6,playback_url),
-         thumbnail_url = CASE WHEN $7 THEN $8 ELSE thumbnail_url END, rights = COALESCE($9,rights), live_status = COALESCE($10,live_status),
+         thumbnail_url = CASE WHEN $7 THEN $8 ELSE thumbnail_url END, rights = COALESCE($9,rights), live_status = COALESCE($10,live_status), live_end_checks = CASE WHEN $10::text IS NOT NULL THEN 0 ELSE live_end_checks END,
          scheduled_at = CASE WHEN $11 THEN $12::timestamptz ELSE scheduled_at END, status = COALESCE($13,status),
          published_at = CASE WHEN COALESCE($13,status)='published' AND published_at IS NULL THEN now() ELSE published_at END, updated_at = now()
        WHERE id = $1 RETURNING ${cols}`,

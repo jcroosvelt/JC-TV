@@ -124,15 +124,29 @@ class _PlayerViewState extends State<_PlayerView> {
 class _YoutubeSurfaceState extends State<YoutubeSurface> {
   late final YoutubePlayerController _c;
   late final String _id;
+  StreamSubscription<YoutubePlayerValue>? _endSub;
+  bool _ended = false;   // le direct YouTube est terminé : le lecteur est remplacé par un message
+
   @override
   void initState() {
     super.initState();
     _id = youtubeVideoId(widget.item['playbackUrl'] as String)!;
     _c = _newController(_id);
+    // Direct : quand YouTube annonce la fin du flux, on coupe tout de suite (le serveur confirme ensuite et retire le direct de la liste).
+    if (widget.item['liveStatus'] == 'live') {
+      _endSub = _c.stream.listen((v) {
+        if (v.playerState == PlayerState.ended && !_ended && mounted) {
+          setState(() => _ended = true);
+          _c.stopVideo();
+          context.read<AppState>().loadMedia();
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    _endSub?.cancel();
     _c.close();
     super.dispose();
   }
@@ -147,7 +161,25 @@ class _YoutubeSurfaceState extends State<YoutubeSurface> {
   }
 
   @override
-  Widget build(BuildContext context) => AspectRatio(aspectRatio: 16 / 9, child: _PlayerView(controller: _c, title: widget.item['title'] as String? ?? '', fullscreen: false, onFullscreen: _fullscreen));
+  Widget build(BuildContext context) {
+    if (_ended) {
+      final t = Strings(context.read<AppState>().lang);
+      return AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Container(
+          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0B1B3F), Color(0xFF1F3A8A)])),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Icon(Icons.live_tv_rounded, size: 40, color: Colors.white70),
+            const SizedBox(height: 8),
+            Text(t('liveEnded'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      );
+    }
+    return AspectRatio(aspectRatio: 16 / 9, child: _PlayerView(controller: _c, title: widget.item['title'] as String? ?? '', fullscreen: false, onFullscreen: _fullscreen));
+  }
 }
 
 /// Plein écran : paysage, barres système masquées ; à la sortie, retour à l'orientation libre.
@@ -198,10 +230,20 @@ class MediaPage extends StatefulWidget {
 }
 
 class _MediaPageState extends State<MediaPage> {
+  Timer? _poll;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => context.read<AppState>().loadMedia());
+    // Le direct peut se terminer (ou commencer) pendant que l'écran est ouvert : la liste se met à jour toute seule chaque minute.
+    _poll = Timer.periodic(const Duration(seconds: 60), (_) { if (mounted) context.read<AppState>().loadMedia(); });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
   }
 
   @override

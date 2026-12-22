@@ -1,4 +1,5 @@
 import { createSign } from "node:crypto";
+import { vapidFromEnv, webPushProvider } from "./web-push";
 
 /** Fournisseur de push abstrait : le reste du code ne connaît ni FCM ni APNs. */
 export interface PushMessage { title: string; body: string; data: Record<string, string> }
@@ -63,9 +64,21 @@ let override: PushProvider | null | undefined;
 /** Pour les tests : impose un fournisseur (ou null = aucun). */
 export function setPushProvider(p: PushProvider | null | undefined) { override = p; }
 
+/**
+ * Un jeton qui commence par « { » est un abonnement Web Push (application web) ; les autres sont des jetons FCM (application Android).
+ * Chaque envoi est aiguillé vers le bon service ; une église peut n'avoir configuré que l'un des deux.
+ */
+export function routedProvider(fcm: PushProvider | null, web: PushProvider | null): PushProvider | null {
+  if (!fcm && !web) return null;
+  if (fcm && !web) return fcm;
+  if (web && !fcm) return web;
+  return { name: "fcm+web", send: (token, msg) => (token.startsWith("{") ? web! : fcm!).send(token, msg) };
+}
+
 /** Fournisseur configuré, ou null si l'église n'a fourni aucun identifiant (aucun envoi n'est alors simulé). */
 export function getPushProvider(): PushProvider | null {
   if (override !== undefined) return override;
   const sa = process.env.FCM_SERVICE_ACCOUNT_JSON;
-  return sa ? fcmProvider(sa) : null;
+  const vapid = vapidFromEnv();
+  return routedProvider(sa ? fcmProvider(sa) : null, vapid ? webPushProvider(vapid) : null);
 }

@@ -19,6 +19,9 @@ Variables d'environnement Vercel du projet de l'église (en plus de `DATABASE_UR
 - `FCM_SERVICE_ACCOUNT_JSON` (facultatif) : contenu JSON du compte de service Firebase de l'église. Sans lui, les notifications restent visibles dans l'app mais ne sont pas poussées sur les téléphones.
 Migration à appliquer : `0008_notifications_chat.sql` (le runner `pnpm --filter @jc-tv/database migrate` s'en charge).
 
+## Notifications de l'application web (Web Push)
+Variables Vercel de l'église (en plus des précédentes), à saisir par le propriétaire : `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY` (générées par `node scripts/vapid-keys.mjs` ; la clé privée ne va **que** dans Vercel), et facultativement `VAPID_SUBJECT` (`mailto:contact@…`) ; sans lui, l'adresse de production fournie par Vercel est utilisée. Aucune migration pour cette partie. Sans ces variables, les notifications web sont simplement absentes. Migration à appliquer pour la radio en boucle et la fin des directs YouTube : `0024_radio_loop_youtube_end.sql`.
+
 ## Protection contre les abus (limitation de débit)
 L'application limite déjà les tentatives **par instance** (mémoire du serveur) : connexion, inscription, mot de passe oublié, envoi de segments audio, écoute du direct (voir `lib/rate-limit.ts`, `throttleIp`). Sur Vercel, plusieurs instances peuvent tourner en parallèle : cette limite est donc une première barrière, pas une garantie globale.
 

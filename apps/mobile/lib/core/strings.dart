@@ -94,6 +94,8 @@ class Strings {
       'report': 'Signaler', 'blockUser': 'Bloquer ce membre', 'reported': 'Signalement envoyé.', 'blocked': 'Membre bloqué.', 'r_abuse': 'Propos injurieux', 'r_spam': 'Spam', 'r_inappropriate': 'Contenu inapproprié',
       'editProfile': 'Mon profil', 'displayName': 'Nom affiché', 'language': 'Langue', 'save': 'Enregistrer', 'changePassword': 'Changer le mot de passe', 'currentPassword': 'Mot de passe actuel', 'newPassword': 'Nouveau mot de passe (8 caractères minimum)', 'passwordChanged': 'Mot de passe changé. Vos autres appareils sont déconnectés.', 'exportData': 'Exporter mes données', 'deleteAccount': 'Demander la suppression de mon compte', 'deletionPending': 'Demande de suppression en cours de traitement.', 'deletionSent': 'Demande envoyée à l\'église.', 'confirmDelete': 'Votre demande sera transmise à l\'église, qui supprimera vos données personnelles. Continuer ?', 'cancel': 'Annuler', 'confirm': 'Confirmer', 'close': 'Fermer', 'privacy': 'Confidentialité et données',
       'spotLeft': 'place restante',
+      'wn_title': 'Notifications sur cet appareil', 'wn_switch': 'Recevoir les notifications', 'wn_help': 'Annonces, directs, événements et prière du jour, même quand l\'application est fermée.', 'wn_install': 'Sur iPhone, ajoutez d\'abord l\'application à l\'écran d\'accueil (Safari, bouton Partager, « Sur l\'écran d\'accueil »), puis rouvrez-la depuis son icône.', 'wn_denied': 'Notifications refusées. Autorisez-les pour cette application dans les réglages du navigateur ou de l\'iPhone.', 'wn_unsupported': 'Ce navigateur ne permet pas les notifications.', 'wn_notconfigured': 'Votre église n\'a pas encore activé les notifications sur téléphone.',
+      'liveEnded': 'Le direct est terminé.',
       'signedInAs': 'Connecté :', 'required': 'Champ obligatoire',
     },
     'en': {
@@ -117,6 +119,8 @@ class Strings {
       'report': 'Report', 'blockUser': 'Block this member', 'reported': 'Report sent.', 'blocked': 'Member blocked.', 'r_abuse': 'Abusive language', 'r_spam': 'Spam', 'r_inappropriate': 'Inappropriate content',
       'editProfile': 'My profile', 'displayName': 'Display name', 'language': 'Language', 'save': 'Save', 'changePassword': 'Change password', 'currentPassword': 'Current password', 'newPassword': 'New password (10 characters minimum)', 'passwordChanged': 'Password changed. Your other devices are signed out.', 'exportData': 'Export my data', 'deleteAccount': 'Request deletion of my account', 'deletionPending': 'Deletion request being processed.', 'deletionSent': 'Request sent to the church.', 'confirmDelete': 'Your request will be sent to the church, which will delete your personal data. Continue?', 'cancel': 'Cancel', 'confirm': 'Confirm', 'close': 'Close', 'privacy': 'Privacy and data',
       'spotLeft': 'spot left',
+      'wn_title': 'Notifications on this device', 'wn_switch': 'Receive notifications', 'wn_help': 'Announcements, live broadcasts, events and the daily prayer, even when the app is closed.', 'wn_install': 'On iPhone, first add the app to your Home Screen (Safari, Share button, “Add to Home Screen”), then reopen it from its icon.', 'wn_denied': 'Notifications were refused. Allow them for this app in your browser or iPhone settings.', 'wn_unsupported': 'This browser does not support notifications.', 'wn_notconfigured': 'Your church has not turned on phone notifications yet.',
+      'liveEnded': 'The live broadcast has ended.',
       'signedInAs': 'Signed in:', 'required': 'Required field',
     },
     'ht': {
@@ -140,6 +144,8 @@ class Strings {
       'report': 'Siyale', 'blockUser': 'Bloke manm sa a', 'reported': 'Siyalman voye.', 'blocked': 'Manm bloke.', 'r_abuse': 'Pawòl ensilte', 'r_spam': 'Spam', 'r_inappropriate': 'Kontni ki pa apwopriye',
       'editProfile': 'Pwofil mwen', 'displayName': 'Non ki afiche', 'language': 'Lang', 'save': 'Anrejistre', 'changePassword': 'Chanje modpas', 'currentPassword': 'Modpas aktyèl', 'newPassword': 'Nouvo modpas (omwen 10 karaktè)', 'passwordChanged': 'Modpas chanje. Lòt aparèy ou yo dekonekte.', 'exportData': 'Ekspòte done m yo', 'deleteAccount': 'Mande pou efase kont mwen', 'deletionPending': 'Demann sipresyon an ap trete.', 'deletionSent': 'Demann voye bay legliz la.', 'confirmDelete': 'Demann ou a ap voye bay legliz la, ki pral efase done pèsonèl ou yo. Kontinye ?', 'cancel': 'Anile', 'confirm': 'Konfime', 'close': 'Fèmen', 'privacy': 'Konfidansyalite ak done',
       'spotLeft': 'plas ki rete',
+      'wn_title': 'Notifikasyon sou aparèy sa a', 'wn_switch': 'Resevwa notifikasyon', 'wn_help': 'Anons, dirèk, evènman ak lapriyè jou a, menm lè aplikasyon an fèmen.', 'wn_install': 'Sou iPhone, mete aplikasyon an sou ekran dakèy la dabò (Safari, bouton Pataje, « Sou ekran dakèy »), epi relanse l depi ikòn li.', 'wn_denied': 'Ou refize notifikasyon yo. Pèmèt yo pou aplikasyon sa a nan paramèt navigatè a oswa iPhone la.', 'wn_unsupported': 'Navigatè sa a pa sipòte notifikasyon.', 'wn_notconfigured': 'Legliz ou a poko aktive notifikasyon sou telefòn.',
+      'liveEnded': 'Dirèk la fini.',
       'signedInAs': 'Konekte :', 'required': 'Chan obligatwa',
     },
   };

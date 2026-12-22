@@ -57,6 +57,11 @@
 - Source des textes bibliques et chants : à trancher au Lot 7 (domaine public vs licence).
 - Outils installés dans l'environnement de dev (hors dépôt) : Flutter 3.50.3, SDK Android 35 dans /opt/tools. À réinstaller si la session est recréée.
 
+- Notifications de l'application web (Web Push) : code, tests et interface livrés, **jamais envoyés sur un vrai appareil** ; clés VAPID à générer par l'église (`scripts/vapid-keys.mjs`) puis à saisir dans Vercel. Radio en arrière-plan sur iPhone : au mieux (Media Session), non garantie par iOS, non vérifiée.
+- Radio : répétition et « passer au suivant » livrés (migration 0024, à appliquer sur Neon avant déploiement) ; pas de pause ni de réorganisation de la file.
+- Fin automatique des directs YouTube : détection dans l'app + vérification serveur (3 constats) ; format de page YouTube **non vérifié** (hôte inaccessible d'ici).
+- Règle du propriétaire : **toujours demander avant de fabriquer un APK** (universel 32 + 64 bits quand il le demande).
+
 ## Commandes utiles
 - `pnpm install` puis `pnpm check` : vérifie structure et secrets.
 - `pnpm --filter @jc-tv/admin test` / `typecheck` / `build` : API (PostgreSQL de test requis).

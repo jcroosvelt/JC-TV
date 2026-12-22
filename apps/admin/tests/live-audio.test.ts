@@ -9,7 +9,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { splitMp3 } from "@/lib/mp3-frames";
-import { addSegment, currentLiveAudio, removeQueuedTrack, id3Timestamp, KEEP_SEGMENTS, playlistFor, segmentFor, startLiveAudio, stopLiveAudio } from "@/lib/live-audio";
+import { addSegment, currentLiveAudio, removeQueuedTrack, setLoopMode, skipTrack, id3Timestamp, KEEP_SEGMENTS, playlistFor, segmentFor, startLiveAudio, stopLiveAudio } from "@/lib/live-audio";
 
 const ADMIN_URL = process.env.TEST_ADMIN_URL ?? "postgres://postgres@localhost:5433/postgres";
 const DB = `jctv_lau_${process.pid}`;
@@ -254,6 +254,94 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     expect(p.text).toContain(`#EXT-X-MEDIA-SEQUENCE:`);
     expect(p.text).toMatch(/#EXT-X-DISCONTINUITY-SEQUENCE:1/);                                       // le changement de morceau précédent est compté
     for (const x of (await owner.query("SELECT id FROM live_audio_sessions WHERE status='live'")).rows) await stopLiveAudio(admin, x.id);
+  });
+  const stopAll = async () => { for (const x of (await owner.query("SELECT id FROM live_audio_sessions WHERE status='live'")).rows) await stopLiveAudio(admin, x.id); };
+  const contiguous = async (id: string) => {
+    // Seulement ce qui est récent ou à venir : l'historique déjà passé a pu être effacé (les numéros ont alors des trous, c'est voulu).
+    const rows = (await owner.query("SELECT seq, start_ms, duration_ms, extract(epoch from air_at) AS t FROM live_audio_segments WHERE session_id=$1 AND air_at > now() - interval '60 seconds' ORDER BY seq", [id])).rows;
+    for (let i = 1; i < rows.length; i++) {
+      expect(Number(rows[i].seq)).toBe(Number(rows[i - 1].seq) + 1);
+      expect(Number(rows[i].start_ms)).toBe(Number(rows[i - 1].start_ms) + Number(rows[i - 1].duration_ms));
+      expect(Number(rows[i].t)).toBeCloseTo(Number(rows[i - 1].t) + Number(rows[i - 1].duration_ms) / 1000, 2);
+    }
+  };
+
+  it("répétition de toute la liste : le serveur recopie les morceaux, garde les originaux, ne s'arrête pas seul ; « Non » retire les copies à venir", async () => {
+    await stopAll();
+    const r = await startLiveAudio(admin, { title: "Boucle", mode: "playlist" }, "https://egl.test");
+    const k = (await owner.query("SELECT stream_key FROM live_audio_sessions WHERE id=$1", [r.id])).rows[0].stream_key as string;
+    await upTrack(r.id, 440, 14, "Un"); await upTrack(r.id, 660, 9, "Deux");
+    await expect(setLoopMode(member, r.id, { mode: "all" })).rejects.toMatchObject({ status: 403 });
+    await expect(setLoopMode(admin, r.id, { mode: "toujours" })).rejects.toMatchObject({ status: 400 });
+    await setLoopMode(admin, r.id, { mode: "all" });
+    let q = (await currentLiveAudio(admin))!;
+    expect(q.loopMode).toBe("all");
+    const titles = q.queue!.map((x) => x.title);
+    expect(titles.length).toBeGreaterThanOrEqual(4);
+    expect(titles.length % 2).toBe(0);
+    expect(titles).toEqual(titles.map((_, i) => (i % 2 ? "Deux" : "Un")));                         // la liste complète revient, dans l'ordre, jusqu'à 45 s d'avance
+    expect(q.queue!.map((x) => !!x.copy)).toEqual(titles.map((_, i) => i >= 2));
+    const last = q.queue![q.queue!.length - 1]!;
+    expect(new Date(last.endsAt).getTime() - Date.now()).toBeGreaterThan(44_000);
+    expect(new Date(q.queue![q.queue!.length - 3]!.endsAt).getTime() - Date.now()).toBeLessThan(46_000 + 23_000);
+    await contiguous(r.id);
+    // Tout est passé depuis longtemps : sans boucle la radio se fermerait ; avec la boucle elle repart, et les originaux sont gardés.
+    await shift(r.id, -3600);
+    const p = (await playlistFor(A, k))!;
+    expect(p.ended).toBe(false);
+    q = (await currentLiveAudio(admin))!;
+    expect(q).not.toBeNull();
+    expect((await owner.query("SELECT count(*)::int n FROM live_audio_segments WHERE session_id=$1 AND loop_src IS NULL", [r.id])).rows[0].n).toBeGreaterThan(0);   // originaux conservés
+    expect(q.queue!.some((x) => x.state === "queued" || x.state === "playing")).toBe(true);
+    // Fin de la répétition : les copies qui ne sont pas encore à l'antenne disparaissent, rien d'autre ne bouge.
+    await setLoopMode(admin, r.id, { mode: "off" });
+    expect((await owner.query("SELECT count(*)::int n FROM live_audio_segments WHERE session_id=$1 AND loop_src IS NOT NULL AND air_at > now() + interval '10 seconds'", [r.id])).rows[0].n).toBe(0);
+    await contiguous(r.id);
+    await shift(r.id, -3600);                                                                        // tout est passé, plus de boucle : la radio se ferme seule
+    expect((await playlistFor(A, k))!.ended).toBe(true);
+    await stopAll();
+  });
+
+  it("répétition du morceau à l'antenne : « Deux » revient en boucle ; les morceaux déjà passés d'avant ne reviennent pas", async () => {
+    await stopAll();
+    const r = await startLiveAudio(admin, { title: "Un seul", mode: "playlist" }, "https://egl.test");
+    await upTrack(r.id, 440, 20, "Un"); const b = await upTrack(r.id, 660, 9, "Deux");
+    await shift(r.id, -5);                                                                           // « Un » est fini, « Deux » est à l'antenne
+    await setLoopMode(admin, r.id, { mode: "one" });
+    const q = (await currentLiveAudio(admin))!.queue!;
+    expect(q.map((x) => x.title)).toEqual(["Un", "Deux", "Deux", "Deux", "Deux", "Deux", "Deux"]);
+    expect((await owner.query("SELECT DISTINCT loop_src FROM live_audio_segments WHERE session_id=$1 AND loop_src IS NOT NULL", [r.id])).rows.map((x) => Number(x.loop_src))).toEqual([b.first]);
+    await contiguous(r.id);
+    // Sans copier plus que nécessaire : une deuxième lecture de l'état ne recopie rien.
+    const n1 = (await owner.query("SELECT count(*)::int n FROM live_audio_segments WHERE session_id=$1", [r.id])).rows[0].n;
+    await currentLiveAudio(admin);
+    expect((await owner.query("SELECT count(*)::int n FROM live_audio_segments WHERE session_id=$1", [r.id])).rows[0].n).toBe(n1);
+    await stopAll();
+  });
+
+  it("passer au morceau suivant : la fin non annoncée du morceau est coupée, le suivant enchaîne sans trou", async () => {
+    await stopAll();
+    const r = await startLiveAudio(admin, { title: "Passer", mode: "playlist" }, "https://egl.test");
+    const k = (await owner.query("SELECT stream_key FROM live_audio_sessions WHERE id=$1", [r.id])).rows[0].stream_key as string;
+    await upTrack(r.id, 440, 40, "Long"); await upTrack(r.id, 660, 9, "Court");
+    await expect(skipTrack(member, r.id)).rejects.toMatchObject({ status: 403 });
+    const before = await airTimes(r.id);
+    const announced = (await playlistFor(A, k))!.text;                                               // ce que les auditeurs connaissent déjà
+    const res = await skipTrack(admin, r.id);
+    expect(res.dropped).toBeGreaterThan(0);
+    await contiguous(r.id);
+    const after = await airTimes(r.id);
+    expect(after.length).toBe(before.length - res.dropped);
+    const q = (await currentLiveAudio(admin))!.queue!;
+    expect(q.map((x) => x.title)).toEqual(["Long", "Court"]);
+    expect(new Date(q[1]!.airAt).getTime()).toBeLessThan(Date.now() + 14_000);                       // « Court » passe à l'antenne dans quelques secondes (au lieu de ~22 s)
+    expect((await playlistFor(A, k))!.text.startsWith("#EXTM3U")).toBe(true);
+    for (const m of announced.matchAll(/(\d+)\.mp3/g)) expect(after.some((x) => x.seq === Number(m[1]))).toBe(true);   // aucun segment déjà annoncé n'a disparu
+    // Dernier morceau à l'antenne et rien derrière : pas de « suivant ».
+    await shift(r.id, -3600); await owner.query("UPDATE live_audio_segments SET air_at = air_at + interval '3598 seconds' WHERE session_id=$1", [r.id]);
+    await owner.query("UPDATE live_audio_sessions SET started_at = now() WHERE id=$1", [r.id]);
+    await stopAll();
+    await expect(skipTrack(admin, r.id)).rejects.toMatchObject({ status: 404 });
   });
   it("dix morceaux au maximum par diffusion", async () => {
     const r = await startLiveAudio(admin, { title: "Dix", mode: "playlist" }, "https://egl.test");

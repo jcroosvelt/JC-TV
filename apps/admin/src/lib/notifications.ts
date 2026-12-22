@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withChurch, type Tx } from "./db";
 import { AuthError, requirePermission, type SessionInfo } from "./auth";
 import { getPushProvider } from "./push";
+import { canonicalSubscription } from "./web-push";
 
 const bad = (m = "Requête invalide.") => new AuthError(400, m);
 const uuid = z.string().uuid();
@@ -20,7 +21,12 @@ const DeviceInput = z.object({
 export async function registerDevice(a: SessionInfo, raw: unknown) {
   const p = DeviceInput.safeParse(raw);
   if (!p.success) throw bad("Appareil invalide.");
-  const d = p.data;
+  const d = { ...p.data };
+  if (d.platform === "web") {   // abonnement Web Push : adresse limitée aux services des navigateurs, forme canonique (voir web-push.ts)
+    const c = canonicalSubscription(d.token);
+    if (!c) throw bad("Abonnement invalide.");
+    d.token = c;
+  } else if (d.token.startsWith("{")) throw bad("Appareil invalide.");
   return withChurch(a.churchId, async (tx) => (await tx.query(
     `INSERT INTO notification_devices(church_id,user_id,platform,token,locale,app_version) VALUES ($1,$2,$3,$4,$5,$6)
      ON CONFLICT (church_id, token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, locale = EXCLUDED.locale,

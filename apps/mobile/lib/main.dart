@@ -7,6 +7,7 @@ import 'core/build_config.dart';
 import 'core/church_config.dart';
 import 'core/radio_player.dart';
 import 'core/session_store.dart';
+import 'core/web_media_session.dart';
 import 'core/strings.dart';
 import 'features/auth/login_page.dart';
 import 'features/home/home_shell.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
     store: SecureSessionStore(),
     radio: RadioController(backend: JustAudioBackend()),
   );
+  bindWebMediaSession(state.radio, album: () => state.config.shortName ?? state.config.name);
   runApp(ChurchApp(state: state));
 }
 

@@ -55,3 +55,8 @@ Créer l'entrée (titre + droits) → un direct « brouillon » est créé dans 
 
 ### Non vérifié
 `CloudflareStreamProvider` (dont `getLiveInput` et les champs SRT) est écrit d'après la documentation publique, jamais exécuté contre un vrai compte ; les tests utilisent le faux fournisseur. L'état « en direct » reste déclaré à la main (pas de détection automatique de l'émission).
+
+## Fin automatique d'un direct YouTube (migration 0024)
+- **Dans l'app** : quand le lecteur YouTube annonce la fin du flux, l'app remplace le lecteur par « Le direct est terminé » et recharge la liste ; l'onglet Direct se met aussi à jour tout seul chaque minute.
+- **Sur le serveur** : à l'ouverture de la liste des médias (au plus une vérification par minute et par direct) et à la tâche quotidienne, le serveur lit la page YouTube de chaque direct « en cours » (`lib/youtube-live.ts`) ; il le passe en « terminé » après **trois constats de fin d'affilée** (page indiquant `isLiveNow:false` avec une heure de fin). Une page illisible, un refus de YouTube, un direct « à venir » ou une panne réseau ne ferment jamais un direct. Remettre le direct « en cours » dans le tableau de bord remet le compteur à zéro.
+- **Non vérifié** : le format de la page YouTube n'a pas pu être lu depuis cet environnement (hôte non autorisé) ; le code est testé avec des pages d'exemple. Si YouTube change sa page, seule la fermeture automatique côté serveur cesse de fonctionner (la détection dans l'app et la fermeture manuelle restent). Le direct du tableau de bord (OBS, Cloudflare) n'est pas concerné.

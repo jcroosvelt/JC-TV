@@ -48,3 +48,11 @@ Remplace le mode « liste publiée d'un bloc » (VOD) : les morceaux envoyés fo
 - **Formats :** MP3 MPEG-1 couche 3 ; autre format → repli sur la diffusion en direct (encodage en temps réel). Migration 0023 (`air_at`, `track_title`, `disc_dropped`).
 - **Vérifié :** tests serveur (heures de passage contiguës, ajout pendant la lecture, retrait + recollage, fin automatique, purge, séquence de discontinuité, lecture ffprobe à travers un changement de morceau). **Non vérifié sur un téléphone réel** ; le lecteur de l'app (reprise automatique) est inchangé.
 - **Limite honnête :** un morceau de moins de ~18 s mis en ligne sur une radio vide peut être déjà passé quand l'auditeur arrive (antidatage).
+
+## Lecteur : répétition et « passer au suivant » (migration 0024)
+Dans le tableau de bord, la radio à l'antenne a un menu **Répéter** (Non · Le morceau à l'antenne · Toute la liste) et un bouton **Passer au morceau suivant**.
+- **Boucle** : tant que la répétition est active, le serveur recopie les morceaux à répéter à la suite de la file pour garder ~45 s d'avance (`recycleLoops`, appelé à chaque lecture de la liste HLS et de l'état). Les morceaux envoyés par l'administrateur restent en base tant que la boucle est active (les copies passées sont effacées comme avant) ; la radio ne s'arrête pas seule. « Non » retire les copies pas encore à l'antenne. Les copies ne comptent pas dans les plafonds (60 Mo, 10 morceaux) : seuls les originaux comptent.
+- **« Le morceau à l'antenne »** répète celui qui passe à l'antenne quand la file arrive à sa fin (avec un seul morceau, il tourne en boucle).
+- **Passer au suivant** : coupe la partie du morceau en cours qui n'a jamais été annoncée aux auditeurs (marge 3 s) et recolle le suivant. Les auditeurs ont ~15-25 s de décalage : le changement s'entend avec ce délai. Sans morceau derrière (ni boucle), le serveur répond qu'il n'y a pas de suivant.
+- **Pas fait** (honnêtement) : pause/reprise, curseur de position, réorganisation de la file, retrait d'un morceau d'origine déjà passé (arrêter la radio et recommencer).
+- Un envoi de morceaux en cours suspend la recopie (sauf si l'antenne allait se vider) ; le tableau de bord relit l'état juste avant d'envoyer.

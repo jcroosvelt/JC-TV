@@ -56,3 +56,5 @@ Rôle « membre » imposé par le serveur ; consentement aux conditions journali
 - **Sauvegarde** : voir docs/BACKUP.md.
 - **Non fait** : limitation de débit par adresse IP sur la connexion et l'inscription (seules des limites par compte et globales existent), test de charge, audit de sécurité externe, revue d'accessibilité avec un lecteur d'écran réel (TalkBack), essai de restauration sur Neon.
 
+- **Notifications web (Web Push)** : le serveur n'envoie qu'à des adresses https des services de push des navigateurs (Google, Mozilla, Apple, Microsoft ; liste fermée, pas de port ni d'identifiants dans l'adresse) — un abonné ne peut pas faire appeler une adresse interne par le serveur (test `isAllowedPushEndpoint`) ; l'abonnement est validé et mis sous forme canonique avant stockage ; la clé privée VAPID n'existe que dans les variables Vercel ; le contenu envoyé est le texte public de la campagne.
+- **Fin des directs YouTube** : la lecture de la page YouTube est faite par le serveur vers une adresse fixe (`www.youtube.com/watch?v=<identifiant validé>`), avec délai de 4 s, et ne peut fermer un direct qu'après trois constats de fin.

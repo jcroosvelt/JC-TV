@@ -206,6 +206,30 @@ describe("fournisseur FCM (sans réseau : fetch simulé)", () => {
   it("refuse un compte de service incomplet", () => { expect(() => fcmProvider(JSON.stringify({ project_id: "x" }))).toThrow(); });
 });
 
+describe("appareils de l'application web (Web Push)", () => {
+  const sub = (id: string) => JSON.stringify({ endpoint: `https://fcm.googleapis.com/fcm/send/${id}`, keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } });
+  it("enregistre un abonnement valide sous sa forme canonique et refuse les adresses hors navigateurs", async () => {
+    await expect(registerDevice(m1, { platform: "web", token: JSON.stringify({ endpoint: "https://evil.example/x", keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } }) })).rejects.toMatchObject({ status: 400 });
+    await expect(registerDevice(m1, { platform: "web", token: "jeton-quelconque-xxxxxxxxxxxxxxxx" })).rejects.toMatchObject({ status: 400 });
+    await expect(registerDevice(m1, { platform: "android", token: sub("zzz") })).rejects.toMatchObject({ status: 400 });   // un abonnement web n'est pas un jeton Android
+    const d = await registerDevice(m1, { platform: "web", token: sub("w1").replace(/^\{/, '{"expirationTime":null,') });
+    expect(d).toMatchObject({ platform: "web" });
+    const row = (await owner.query("SELECT token FROM notification_devices WHERE id=$1", [d.id])).rows[0];
+    expect(row.token).toBe(sub("w1"));
+  });
+  it("une campagne atteint l'abonnement web et l'abonnement expiré (410) est révoqué", async () => {
+    const calls: string[] = [];
+    const web: PushProvider = { name: "web", async send(t) { calls.push(t); return t.includes("gone") ? { ok: false, invalidToken: true, error: "HTTP_410" } : { ok: true }; } };
+    setPushProvider(web);
+    await registerDevice(m2, { platform: "web", token: sub("ok2") });
+    await registerDevice(m3, { platform: "web", token: sub("gone") });
+    const c = await createCampaign(admin, { category: "announcements", title: "Bienvenue", body: "Merci de votre visite.", sendNow: true });
+    expect(calls).toEqual(expect.arrayContaining([sub("ok2"), sub("gone")]));
+    expect(c).toMatchObject({ status: "sent", pushStatus: "web" });
+    expect((await owner.query("SELECT invalidated_at IS NOT NULL AS inv FROM notification_devices WHERE token=$1", [sub("gone")])).rows[0].inv).toBe(true);
+  });
+});
+
 describe("effacement de compte", () => {
   it("supprime appareils et préférences du membre", async () => {
     await owner.query("INSERT INTO deletion_requests(church_id,user_id) VALUES ($1,$2)", [A, m3.userId]);

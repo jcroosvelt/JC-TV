@@ -24,6 +24,10 @@ export const QUEUE_BACKDATE_SECONDS = 18;
 export const QUEUE_IDLE_SECONDS = 20;
 /** Un morceau terminé depuis ce délai (auditeurs en retard) est effacé de la base. */
 export const PLAYED_GRACE_SECONDS = 90;
+/** Boucle : le serveur garde au moins cette avance de programme à l'antenne en recopiant les morceaux à répéter. */
+export const LOOP_RUNWAY_SECONDS = 45;
+/** « Passer au suivant » : ne coupe que ce qui n'a jamais été annoncé aux auditeurs (marge de sécurité). */
+export const SKIP_MARGIN_SECONDS = 3;
 /** Un morceau en attente ne peut être retiré que s'il passe à l'antenne dans plus de ce délai. */
 export const REMOVE_MARGIN_SECONDS = 10;
 
@@ -50,8 +54,9 @@ export function looksLikeMp3(b: Buffer): boolean {
   return b.length > 4 && ((b[0] === 0xff && (b[1]! & 0xe0) === 0xe0) || b.subarray(0, 3).toString("latin1") === "ID3");
 }
 
-export type QueueTrack = { seq: number; title: string; airAt: string; endsAt: string; state: "playing" | "queued" | "done" };
-export type LiveAudioState = { id: string; mediaId: string; mode: "live" | "playlist"; startedAt: string; lastSeq: number | null; endMs: number; lastSegmentAt: string | null; queue?: QueueTrack[] } | null;
+export type LoopMode = "off" | "one" | "all";
+export type QueueTrack = { seq: number; title: string; airAt: string; endsAt: string; state: "playing" | "queued" | "done"; copy?: boolean };
+export type LiveAudioState = { id: string; mediaId: string; mode: "live" | "playlist"; startedAt: string; lastSeq: number | null; endMs: number; lastSegmentAt: string | null; loopMode?: LoopMode; queue?: QueueTrack[] } | null;
 
 /** Efface le son des morceaux de la file terminés depuis PLAYED_GRACE_SECONDS : rien n'est gardé une fois la lecture finie. */
 export async function purgePlayedTracks(tx: Tx): Promise<void> {
@@ -59,6 +64,7 @@ export async function purgePlayedTracks(tx: Tx): Promise<void> {
     `WITH del AS (
        DELETE FROM live_audio_segments g USING live_audio_sessions s
         WHERE g.session_id = s.id AND s.mode = 'playlist' AND s.status = 'live'
+          AND (s.loop_mode = 'off' OR g.loop_src IS NOT NULL)   -- boucle active : les morceaux d'origine restent, seules les copies passées sont effacées
           AND g.seq < COALESCE((SELECT max(x.seq) FROM live_audio_segments x WHERE x.session_id = s.id AND x.discontinuity AND x.air_at < now() - make_interval(secs => $1)), 0)
         RETURNING g.session_id, g.seq, g.discontinuity)
      UPDATE live_audio_sessions s SET disc_dropped = s.disc_dropped + c.n
@@ -75,6 +81,7 @@ export async function purgeEndedAudio(tx: Tx): Promise<number> {
 }
 
 async function endStale(tx: Tx, churchId: string) {
+  await recycleLoops(tx, churchId);
   const r = await tx.query(
     `UPDATE live_audio_sessions SET status = 'ended', ended_at = now()
       WHERE church_id = $1 AND status = 'live' AND (
@@ -93,7 +100,7 @@ export async function currentLiveAudio(actor: SessionInfo): Promise<LiveAudioSta
   return withChurch(actor.churchId, async (tx) => {
     await endStale(tx, actor.churchId);
     const r = (await tx.query(
-      `SELECT s.id, s.media_id AS "mediaId", s.mode, s.started_at AS "startedAt", s.last_segment_at AS "lastSegmentAt", (SELECT max(seq) FROM live_audio_segments g WHERE g.session_id = s.id)::int AS "lastSeq",
+      `SELECT s.id, s.media_id AS "mediaId", s.mode, s.started_at AS "startedAt", s.last_segment_at AS "lastSegmentAt", s.loop_mode AS "loopMode", (SELECT max(seq) FROM live_audio_segments g WHERE g.session_id = s.id)::int AS "lastSeq",
             COALESCE((SELECT max(start_ms + duration_ms) FROM live_audio_segments g WHERE g.session_id = s.id), 0)::float8 AS "endMs"
          FROM live_audio_sessions s WHERE s.status = 'live'`)).rows[0];
     if (!r) return null;
@@ -105,12 +112,12 @@ export async function currentLiveAudio(actor: SessionInfo): Promise<LiveAudioSta
 /** File d'attente : un élément par morceau (début signalé par `discontinuity`), avec ses heures de passage à l'antenne. */
 async function queueOf(tx: Tx, sessionId: string): Promise<QueueTrack[]> {
   const rows = (await tx.query(
-    `SELECT seq, track_title, air_at, discontinuity,
+    `SELECT seq, track_title, air_at, discontinuity, loop_src,
             air_at + duration_ms * interval '1 millisecond' AS end_at, now() AS db_now
        FROM live_audio_segments WHERE session_id = $1 AND air_at IS NOT NULL ORDER BY seq`, [sessionId])).rows;
   const out: QueueTrack[] = [];
   for (const g of rows) {
-    if (g.discontinuity || !out.length) out.push({ seq: Number(g.seq), title: g.track_title || "Morceau", airAt: new Date(g.air_at).toISOString(), endsAt: new Date(g.end_at).toISOString(), state: "queued" });
+    if (g.discontinuity || !out.length) out.push({ seq: Number(g.seq), title: g.track_title || "Morceau", airAt: new Date(g.air_at).toISOString(), endsAt: new Date(g.end_at).toISOString(), state: "queued", ...(g.loop_src !== null ? { copy: true } : {}) });
     else out[out.length - 1]!.endsAt = new Date(g.end_at).toISOString();
   }
   const now = rows[0] ? new Date(rows[0].db_now).getTime() : Date.now();
@@ -153,9 +160,9 @@ export async function addSegment(actor: SessionInfo, sessionId: string, seq: num
     if (last && seq <= Number(last.seq)) return { seq, duplicate: true };                      // renvoi après une coupure réseau : idempotent
     if (last ? seq !== Number(last.seq) + 1 : seq !== 0) throw new AuthError(409, "Segment hors séquence.");
     if (playlist) {
-      const tot = (await tx.query("SELECT count(*)::int AS n, COALESCE(sum(octet_length(data)),0)::bigint AS b FROM live_audio_segments WHERE session_id = $1", [sessionId])).rows[0];
+      const tot = (await tx.query("SELECT count(*)::int AS n, COALESCE(sum(octet_length(data)),0)::bigint AS b FROM live_audio_segments WHERE session_id = $1 AND loop_src IS NULL", [sessionId])).rows[0];
       if (discontinuity) {
-        const tracks = (await tx.query("SELECT count(*)::int AS n FROM live_audio_segments WHERE session_id = $1 AND discontinuity", [sessionId])).rows[0].n;
+        const tracks = (await tx.query("SELECT count(*)::int AS n FROM live_audio_segments WHERE session_id = $1 AND discontinuity AND loop_src IS NULL", [sessionId])).rows[0].n;
         if (tracks >= MAX_PLAYLIST_TRACKS) throw new AuthError(400, `Dix morceaux au maximum par diffusion.`);
       }
       if (tot.n >= MAX_PLAYLIST_SEGMENTS || Number(tot.b) + bytes.length > MAX_PLAYLIST_BYTES) throw new AuthError(400, "Liste trop longue (60 Mo maximum).");
@@ -188,17 +195,114 @@ export async function removeQueuedTrack(actor: SessionInfo, sessionId: string, t
     if (!t) throw new AuthError(404, "Morceau introuvable.");
     if (!t.queued) throw new AuthError(409, "Ce morceau est déjà à l'antenne (ou sur le point de l'être).");
     const next = (await tx.query("SELECT min(seq) AS n FROM live_audio_segments WHERE session_id = $1 AND seq > $2 AND discontinuity", [sessionId, trackSeq])).rows[0].n;
-    const endSeq = next === null ? Number.MAX_SAFE_INTEGER : Number(next) - 1;
-    const del = (await tx.query("DELETE FROM live_audio_segments WHERE session_id = $1 AND seq BETWEEN $2 AND $3 RETURNING duration_ms", [sessionId, trackSeq, endSeq])).rows;
-    const n = del.length, ms = del.reduce((a, r) => a + Number(r.duration_ms), 0);
-    if (next !== null) {
-      // Les morceaux suivants n'ont jamais été annoncés : on les recolle (numéros, horodatage, passage à l'antenne). Deux temps pour éviter les collisions de clé.
-      await tx.query("UPDATE live_audio_segments SET seq = seq + 1000000000 WHERE session_id = $1 AND seq > $2", [sessionId, endSeq]);
-      await tx.query(`UPDATE live_audio_segments SET seq = seq - 1000000000 - $2, start_ms = start_ms - $3, air_at = air_at - $3 * interval '1 millisecond' WHERE session_id = $1 AND seq >= 1000000000`, [sessionId, n, ms]);
-    }
+    const removed = await dropRange(tx, sessionId, trackSeq, next === null ? Number.MAX_SAFE_INTEGER : Number(next) - 1);
     await audit(tx, actor, "live_audio.remove_track", sessionId);
-    return { removed: n };
+    return { removed };
   });
+}
+
+
+/**
+ * Supprime les segments fromSeq..toSeq (jamais annoncés aux auditeurs) et recolle ce qui suit : numéros, horodatage, passage à l'antenne.
+ * Deux temps pour éviter les collisions de clé. Renvoie le nombre de segments supprimés.
+ */
+async function dropRange(tx: Tx, sessionId: string, fromSeq: number, toSeq: number): Promise<number> {
+  const del = (await tx.query("DELETE FROM live_audio_segments WHERE session_id = $1 AND seq BETWEEN $2 AND $3 RETURNING duration_ms", [sessionId, fromSeq, toSeq])).rows;
+  const n = del.length, ms = del.reduce((a, r) => a + Number(r.duration_ms), 0);
+  if (n && (await tx.query("SELECT 1 FROM live_audio_segments WHERE session_id = $1 AND seq > $2 LIMIT 1", [sessionId, toSeq])).rows[0]) {
+    await tx.query("UPDATE live_audio_segments SET seq = seq + 1000000000 WHERE session_id = $1 AND seq > $2", [sessionId, toSeq]);
+    await tx.query(`UPDATE live_audio_segments SET seq = seq - 1000000000 - $2, start_ms = start_ms - $3, air_at = air_at - $3 * interval '1 millisecond' WHERE session_id = $1 AND seq >= 1000000000`, [sessionId, n, ms]);
+  }
+  return n;
+}
+
+/** Passe au morceau suivant : coupe la partie du morceau à l'antenne qui n'a pas encore été annoncée ; le suivant (ou sa copie en boucle) enchaîne aussitôt. */
+export async function skipTrack(actor: SessionInfo, sessionId: string) {
+  requirePermission(actor, "media.write");
+  if (!z.string().uuid().safeParse(sessionId).success) throw bad("Diffusion invalide.");
+  return withChurch(actor.churchId, async (tx) => {
+    const s = (await tx.query("SELECT id FROM live_audio_sessions WHERE id = $1 AND status = 'live' AND mode = 'playlist' FOR UPDATE", [sessionId])).rows[0];
+    if (!s) throw new AuthError(404, "Aucune radio en cours.");
+    await recycleLoops(tx, actor.churchId, true);
+    const cur = (await tx.query("SELECT max(seq) AS seq FROM live_audio_segments WHERE session_id = $1 AND discontinuity AND air_at <= now()", [sessionId])).rows[0].seq;
+    if (cur === null) throw new AuthError(409, "Aucun morceau n'est à l'antenne.");
+    const next = (await tx.query("SELECT min(seq) AS n FROM live_audio_segments WHERE session_id = $1 AND seq > $2 AND discontinuity", [sessionId, cur])).rows[0].n;
+    if (next === null) throw new AuthError(409, "Il n'y a pas de morceau suivant. Ajoutez-en un, ou activez la répétition.");
+    const first = (await tx.query("SELECT min(seq) AS f FROM live_audio_segments WHERE session_id = $1 AND seq >= $2 AND seq < $3 AND air_at > now() + make_interval(secs => $4)", [sessionId, cur, next, SKIP_MARGIN_SECONDS])).rows[0].f;
+    const dropped = first === null ? 0 : await dropRange(tx, sessionId, Number(first), Number(next) - 1);
+    await audit(tx, actor, "live_audio.skip", sessionId);
+    return { skipped: true, dropped };
+  });
+}
+
+/** Règle la répétition. En quittant la boucle, les copies pas encore à l'antenne sont retirées de la file. */
+export async function setLoopMode(actor: SessionInfo, sessionId: string, raw: unknown) {
+  requirePermission(actor, "media.write");
+  const p = z.object({ mode: z.enum(["off", "one", "all"]) }).strict().safeParse(raw);
+  if (!z.string().uuid().safeParse(sessionId).success || !p.success) throw bad("Répétition invalide.");
+  return withChurch(actor.churchId, async (tx) => {
+    const s = (await tx.query("UPDATE live_audio_sessions SET loop_mode = $2 WHERE id = $1 AND status = 'live' AND mode = 'playlist' RETURNING id", [sessionId, p.data.mode])).rows[0];
+    if (!s) throw new AuthError(404, "Aucune radio en cours.");
+    if (p.data.mode === "off") {
+      // Copies à venir, de la dernière à la première (les numéros des précédentes ne bougent pas).
+      for (;;) {
+        const c = (await tx.query(`SELECT min(seq) AS f, max(seq) AS l FROM live_audio_segments WHERE session_id = $1 AND loop_src IS NOT NULL AND air_at > now() + make_interval(secs => $2)
+                                    AND seq >= (SELECT COALESCE(max(seq), 0) FROM live_audio_segments WHERE session_id = $1 AND loop_src IS NOT NULL AND discontinuity AND air_at > now() + make_interval(secs => $2))`, [sessionId, REMOVE_MARGIN_SECONDS])).rows[0];
+        if (c.f === null) break;
+        await dropRange(tx, sessionId, Number(c.f), Number(c.l));
+      }
+    } else await recycleLoops(tx, actor.churchId, true);
+    await audit(tx, actor, "live_audio.loop_" + p.data.mode, sessionId);
+    return { mode: p.data.mode };
+  });
+}
+
+/**
+ * Boucle : tant qu'une radio est en répétition, le serveur recopie les morceaux à répéter à la suite de la file pour garder LOOP_RUNWAY_SECONDS d'avance.
+ * Appelé à chaque lecture de la liste HLS ou de l'état (donc tant que quelqu'un écoute ou que le tableau de bord est ouvert) ; la radio ne s'arrête pas
+ * toute seule tant que la boucle est active. Pas pendant qu'un envoi de morceaux est en cours (sauf si l'antenne va se vider), pour ne pas fausser la numérotation.
+ */
+export async function recycleLoops(tx: Tx, churchId: string, force = false) {
+  const sessions = (await tx.query("SELECT id FROM live_audio_sessions WHERE church_id = $1 AND status = 'live' AND mode = 'playlist' AND loop_mode <> 'off'", [churchId])).rows;
+  for (const base of sessions) {
+    let locked = false;
+    for (let round = 0; round < 12; round++) {
+      // Verrou seulement quand il y a vraiment du travail : les auditeurs qui lisent la liste ne se bloquent pas entre eux.
+      const s = (await tx.query(`SELECT id, loop_mode, last_segment_at FROM live_audio_sessions WHERE id = $1 AND status = 'live' AND loop_mode <> 'off'${locked ? " FOR UPDATE" : ""}`, [base.id])).rows[0];
+      if (!s) break;
+      const st = (await tx.query(
+        `SELECT COALESCE(extract(epoch FROM max(air_at + duration_ms * interval '1 millisecond') - now()), -1000)::float8 AS runway,
+                COALESCE(max(seq), -1)::int AS last_seq, COALESCE(max(start_ms + duration_ms), 0)::float8 AS end_ms,
+                COALESCE(extract(epoch FROM now() - $2::timestamptz), 1000)::float8 AS since_upload
+           FROM live_audio_segments WHERE session_id = $1`, [s.id, s.last_segment_at])).rows[0];
+      if (st.runway >= LOOP_RUNWAY_SECONDS || st.last_seq < 0) break;
+      if (!locked) { locked = true; round--; continue; }                                 // du travail : on prend le verrou puis on revérifie
+      if (!force && st.since_upload < 15 && st.runway > 5) break;                       // envoi en cours : on laisse faire
+      // Morceaux à répéter : « one » = celui qui est à l'antenne (ou, à défaut, le dernier) ; « all » = tous les morceaux d'origine, dans l'ordre.
+      const src = s.loop_mode === "one"
+        ? (await tx.query(
+            `WITH cur AS (SELECT COALESCE(max(seq) FILTER (WHERE discontinuity AND air_at <= now()), max(seq) FILTER (WHERE discontinuity)) AS t FROM live_audio_segments WHERE session_id = $1)
+             SELECT COALESCE(g.loop_src, g.seq) AS src FROM live_audio_segments g, cur WHERE g.session_id = $1 AND g.seq = cur.t`, [s.id])).rows.map((r) => Number(r.src))
+        : (await tx.query("SELECT seq FROM live_audio_segments WHERE session_id = $1 AND discontinuity AND loop_src IS NULL ORDER BY seq", [s.id])).rows.map((r) => Number(r.seq));
+      if (!src.length) break;
+      let seq = st.last_seq, endMs = st.end_ms, airSql = "GREATEST((SELECT air_at + duration_ms * interval '1 millisecond' FROM live_audio_segments WHERE session_id = $1 AND seq = $2), now() - make_interval(secs => $3))";
+      let airAt: Date | null = null, copied = 0;
+      for (const t of src) {
+        const segs = (await tx.query(
+          `SELECT g.duration_ms, g.data, g.track_title, g.discontinuity FROM live_audio_segments g
+            WHERE g.session_id = $1 AND g.seq >= $2 AND g.seq < COALESCE((SELECT min(x.seq) FROM live_audio_segments x WHERE x.session_id = $1 AND x.seq > $2 AND x.discontinuity), 2147483647)
+            ORDER BY g.seq`, [s.id, t])).rows;
+        for (const [i, g] of segs.entries()) {
+          seq++;
+          if (airAt === null) airAt = (await tx.query(`SELECT ${airSql} AS t`, [s.id, st.last_seq, QUEUE_BACKDATE_SECONDS])).rows[0].t;
+          await tx.query("INSERT INTO live_audio_segments(church_id,session_id,seq,start_ms,duration_ms,data,discontinuity,air_at,track_title,loop_src) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+            [churchId, s.id, seq, endMs, g.duration_ms, g.data, i === 0, airAt, i === 0 ? g.track_title : "", t]);
+          endMs += Number(g.duration_ms); airAt = new Date(new Date(airAt!).getTime() + Number(g.duration_ms)); copied++;
+        }
+      }
+      if (!copied) break;
+    }
+  }
 }
 
 export async function stopLiveAudio(actor: SessionInfo, sessionId: string) {
