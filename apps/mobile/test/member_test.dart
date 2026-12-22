@@ -114,6 +114,31 @@ void main() {
     expect(sent.single['kind'], 'appointment');
   });
 
+  testWidgets('intention de messe : bouton distinct des dons, type et occasion choisis, pour qui obligatoire', (t) async {
+    final sent = <Map<String, dynamic>>[];
+    await open(t, ['home', 'donations'], sent: sent);
+    await t.tap(find.text('Intention de messe'));
+    await t.pumpAndSettle();
+    expect(find.text('Action de grâce'), findsOneWidget);
+    expect(find.text('Anniversaire de mariage'), findsOneWidget);
+    expect(find.textContaining('Messe de 7 h'), findsOneWidget);            // historique du fidèle
+    await t.tap(find.text('Envoyer').last);
+    await t.pumpAndSettle();
+    expect(sent, isEmpty);                                                  // type manquant
+    await t.tap(find.text('Action de grâce'));
+    await t.tap(find.text('Anniversaire de mariage'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Envoyer').last);
+    await t.pumpAndSettle();
+    expect(sent, isEmpty);                                                  // « pour qui » manquant
+    await t.enterText(find.byType(TextField).at(0), 'Marie et Jean');
+    await t.tap(find.text('Envoyer').last);
+    await t.pumpAndSettle();
+    expect(sent.single['typeId'], 't1');
+    expect(sent.single['circumstanceId'], 'c1');
+    expect(sent.single['forWhom'], 'Marie et Jean');
+  });
+
   testWidgets('profil : mot de passe trop court refusé par le serveur, message affiché ; suppression de compte confirmée', (t) async {
     await open(t, ['home']);
     await t.tap(find.text('Profil').last);

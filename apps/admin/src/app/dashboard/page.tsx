@@ -6,6 +6,8 @@ import { PrayersPanel } from "./prayers-panel";
 import { MembersPanel } from "./members-panel";
 import { PrayerComments } from "./prayer-comments";
 import { LiveAudioPanel } from "./live-audio-panel";
+import { MassPanel } from "./mass-panel";
+import { PrayerPlanner } from "./prayer-planner";
 import { LiveVideoPanel } from "./live-video-panel";
 
 type Me = { user: { displayName: string }; role: string; permissions: string[] };
@@ -46,7 +48,7 @@ function Overview({ me, stats, go }: { me: Me; stats: { annonces: number; evenem
   const first = me.user.displayName.trim().split(/\s+/)[0];
   const cards: [string, number, string, string][] = [["Annonces publiées", stats.annonces, "annonces", "#4f46e5"], ["Événements à venir", stats.evenements, "evenements", "#0891b2"], ["Médias publiés", stats.medias, "medias", "#7c3aed"], ["Demandes à traiter", stats.demandes, "demandes", "#db2777"]];
   return (<>
-    <section className="hero"><h2>Bonjour {first} 👋</h2><p>Voici l'essentiel de votre paroisse. Choisissez une section dans le menu pour publier ou gérer le contenu de l'application.</p></section>
+    <section className="hero"><h2>Bonjour {first} 👋</h2><p>Voici l'essentiel de votre paroisse. Toutes les sections sont sur cette page : touchez un chiffre pour y aller.</p></section>
     <div className="stats">{cards.map(([l, n, k, c]) => <button key={k} className="stat" onClick={() => go(k)} style={{ ["--c" as string]: c }}><span>{l}</span><strong>{n}</strong></button>)}</div>
   </>);
 }
@@ -56,7 +58,7 @@ export default function Dashboard() {
   const [box, setBox] = useState<{ prayer: PrayerReq[]; pastoral: PastoralReq[] } | null>(null); const [dels, setDels] = useState<DelReq[]>([]); const [replies, setReplies] = useState<Record<string, string>>({});
   const [camps, setCamps] = useState<Camp[]>([]); const [reps, setReps] = useState<Rep[]>([]); const [sans, setSans] = useState<San[]>([]);
   const [regs, setRegs] = useState<{ id: string; list: { displayName: string; email: string }[] } | null>(null);
-  const [week, setWeek] = useState<{ date: string; reference: string; source: string; status: string; context: { line: string; title: string } | null }[]>([]); const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [tab, setTab] = useState("accueil"); const [open, setOpen] = useState(false);
+  const [week, setWeek] = useState<{ date: string; reference: string; source: string; status: string; context: { line: string; title: string } | null }[]>([]); const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); 
   const can = (p: string) => !!me?.permissions.includes(p);
 
   const load = useCallback(async () => {
@@ -78,14 +80,6 @@ export default function Dashboard() {
     } catch (x) { if ((x as { status?: number }).status === 401) location.href = "/login"; else setErr((x as Error).message); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
-  }, [open]);
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
-
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setErr(""); setMsg("");
     try { await fn(); setMsg(ok); await load(); } catch (x) { setErr((x as Error).message); }
@@ -112,28 +106,29 @@ export default function Dashboard() {
     { key: "notifications", label: "Notifications", icon: I.send, show: can("content.write") },
     { key: "moderation", label: "Modération du chat", icon: I.shield, show: can("moderation.write"), badge: stats.signalements },
     { key: "demandes", label: "Demandes pastorales", icon: I.heart, show: (can("requests.read") && !!box) || can("members.manage"), badge: stats.demandes },
+    { key: "messes", label: "Intentions de messe", icon: I.cal, show: can("requests.read") },
     { key: "membres", label: "Équipe et membres", icon: I.users, show: can("members.manage") },
     { key: "boutique", label: "Boutique et dons", icon: I.bag, show: ["shop.write", "payments.verify", "finance.read"].some(can) },
     { key: "reglages", label: "Réglages", icon: I.gear, show: can("church.manage") },
   ] as (Tab & { show: boolean })[]).filter((t) => t.show);
 
+  const vis = (k: string) => tabs.some((t) => t.key === k);
+  const go = (k: string) => document.getElementById("sec-" + k)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const Sec = ({ k }: { k: string }) => { const t = tabs.find((x) => x.key === k); return t ? <h1 className="sec" id={"sec-" + k}>{t.label}{t.badge ? <span className="pill">{t.badge}</span> : null}</h1> : null; };
+
   return (
     <div className="shell">
-      <div className={"scrim" + (open ? " on" : "")} onClick={() => setOpen(false)} aria-hidden="true" />
-      <aside className={"side" + (open ? " open" : "")} aria-label="Menu principal">
-        <div className="brand"><button className="close" onClick={() => setOpen(false)} aria-label="Fermer le menu">✕</button><img className="logo" src="/logo.jpg" alt="" width={44} height={44} /><div><strong>{cfg.name}</strong><small>Espace d'administration</small></div></div>
-        <nav aria-label="Sections">
-          {tabs.map((t) => <button key={t.key} className={"nav" + (tab === t.key ? " on" : "")} onClick={() => { setTab(t.key); setOpen(false); setMsg(""); setErr(""); }} aria-current={tab === t.key ? "page" : undefined}><Icon d={t.icon} />{t.label}{t.badge ? <span className="pill">{t.badge}</span> : null}</button>)}
-        </nav>
-        <div className="me"><span className="avatar">{me.user.displayName.trim().charAt(0).toUpperCase()}</span><div><strong>{me.user.displayName}</strong><small>{ROLE[me.role] ?? me.role}</small></div>
-          <button className="btn btn-ghost btn-sm" onClick={async () => { await api("/api/auth/logout", { method: "POST", body: "{}" }); location.href = "/login"; }}>Quitter</button></div>
-      </aside>
       <main className="content">
-        <header className="top"><button className="burger" onClick={() => setOpen(true)} aria-label="Ouvrir le menu" aria-expanded={open}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button><h1>{tabs.find((t) => t.key === tab)?.label}</h1></header>
+        <header className="top">
+          <img className="logo" src="/logo.jpg" alt="" width={44} height={44} /><div style={{ flex: 1 }}><strong>{cfg.name}</strong><br /><small className="muted">Espace d'administration</small></div>
+          <span className="avatar">{me.user.displayName.trim().charAt(0).toUpperCase()}</span><div><strong>{me.user.displayName}</strong><br /><small className="muted">{ROLE[me.role] ?? me.role}</small></div>
+          <button className="btn btn-ghost btn-sm" onClick={async () => { await api("/api/auth/logout", { method: "POST", body: "{}" }); location.href = "/login"; }}>Quitter</button>
+        </header>
         {err && <div role="alert" className="alert alert-err">{err}</div>}
         {msg && <div role="status" className="alert alert-ok">{msg}</div>}
-        {tab === "accueil" && <Overview me={me} stats={stats} go={setTab} />}
-      {tab === "lecture" && <>
+        <Overview me={me} stats={stats} go={go} />
+      <Sec k="lecture" />
+      {vis("lecture") && <>
       {can("content.write") && <section className="card">
         <h2>Lectures de la messe (AELF)</h2>
         <p className="muted">Les lectures du jour et des 30 jours suivants sont importées automatiquement chaque jour depuis le lectionnaire de l'AELF : 1re lecture, psaume et évangile en semaine, avec la 2e lecture les dimanches et fêtes. Une lecture saisie à la main n'est jamais écrasée.</p>
@@ -143,11 +138,17 @@ export default function Dashboard() {
             {w.context && <div className="muted">{w.context.line}{w.context.title ? ` — ${w.context.title}` : ""}</div>}
             <div>{w.reference}</div></div>))}
       </section>}
+      {can("content.write") && <PrayerPlanner api={api} run={run} />}
       {can("content.write") && <DailyForm onSave={(kind, date, b) => run(() => api(`/api/admin/daily/${kind}/${date}`, { method: "PUT", body: JSON.stringify(b) }), kind === "reading" ? "Lecture enregistrée." : "Prière enregistrée.")} />}
       </>}
-      {tab === "prieres" && can("content.write") && <PrayersPanel api={api} run={run} />}
-      {tab === "membres" && can("members.manage") && me && <MembersPanel api={api} run={run} mine={me.permissions} />}
-      {tab === "annonces" && <>
+      <Sec k="prieres" />
+      {vis("prieres") && can("content.write") && <PrayersPanel api={api} run={run} />}
+      <Sec k="messes" />
+      {vis("messes") && <MassPanel api={api} run={run} />}
+      <Sec k="membres" />
+      {vis("membres") && can("members.manage") && me && <MembersPanel api={api} run={run} mine={me.permissions} />}
+      <Sec k="annonces" />
+      {vis("annonces") && <>
       {can("content.write") && <AnnouncementForm onCreate={(b) => run(() => api("/api/announcements", { method: "POST", body: JSON.stringify(b) }), "Annonce enregistrée.")} />}
       <section className="card">
         <h2>Annonces</h2>
@@ -165,7 +166,8 @@ export default function Dashboard() {
       </section>
 
       </>}
-      {tab === "evenements" && <>
+      <Sec k="evenements" />
+      {vis("evenements") && <>
       {can("content.write") && <EventForm onCreate={(b) => run(() => api("/api/events", { method: "POST", body: JSON.stringify(b) }), "Événement enregistré.")} />}
       {can("content.write") && <section className="card">
         <h2>Événements</h2>
@@ -185,7 +187,8 @@ export default function Dashboard() {
         ))}
       </section>}
       </>}
-      {tab === "groupes" && <>
+      <Sec k="groupes" />
+      {vis("groupes") && <>
       {can("content.write") && <GroupForm onCreate={(b) => run(() => api("/api/groups", { method: "POST", body: JSON.stringify(b) }), "Groupe enregistré.")} />}
       {can("content.write") && <section className="card">
         <h2>Groupes et ministères</h2>
@@ -202,9 +205,10 @@ export default function Dashboard() {
       </section>}
 
       </>}
-      {can("media.write") && <div hidden={tab !== "medias"}><LiveAudioPanel api={api} run={run} /></div>}
-      {can("media.write") && tab === "medias" && <LiveVideoPanel api={api} run={run} />}
-      {tab === "medias" && <>
+      <Sec k="medias" />
+      {can("media.write") && <div><LiveAudioPanel api={api} run={run} /></div>}
+      {can("media.write") && vis("medias") && <LiveVideoPanel api={api} run={run} />}
+      {vis("medias") && <>
       {can("media.write") && <MediaForm onCreate={(b) => run(() => api("/api/media", { method: "POST", body: JSON.stringify(b) }), "Média enregistré.")} />}
       {can("media.write") && <section className="card">
         <h2>Médias</h2>
@@ -224,7 +228,8 @@ export default function Dashboard() {
       </section>}
 
       </>}
-      {tab === "notifications" && <>
+      <Sec k="notifications" />
+      {vis("notifications") && <>
       {can("content.write") && <CampaignForm events={evs} onCreate={(b) => run(() => api("/api/admin/notifications", { method: "POST", body: JSON.stringify(b) }), "Notification enregistrée.")} />}
       {can("content.write") && <section className="card">
         <h2>Notifications</h2>
@@ -244,7 +249,8 @@ export default function Dashboard() {
       </section>}
 
       </>}
-      {tab === "moderation" && <>
+      <Sec k="moderation" />
+      {vis("moderation") && <>
       {can("moderation.write") && <section className="card">
         <h2>Modération du chat</h2>
         {reps.length === 0 && <p>Aucun signalement en attente.</p>}
@@ -271,7 +277,8 @@ export default function Dashboard() {
       </section>}
 
       </>}
-      {tab === "demandes" && <>
+      <Sec k="demandes" />
+      {vis("demandes") && <>
       {can("requests.read") && box && <section className="card">
         <h2>Demandes confidentielles</h2>
         <p className="muted">Visible uniquement par les personnes autorisées. Chaque consultation est enregistrée. Ne copiez pas ces informations hors de l'église.</p>
@@ -320,11 +327,13 @@ export default function Dashboard() {
       </section>}
 
       </>}
-      {tab === "boutique" && <>
+      <Sec k="boutique" />
+      {vis("boutique") && <>
       <ShopPanel perms={me.permissions} />
 
       </>}
-      {tab === "reglages" && <>
+      <Sec k="reglages" />
+      {vis("reglages") && <>
       {can("church.manage") && <SettingsForm cfg={cfg} onSave={(b) => run(() => api("/api/admin/settings", { method: "PUT", body: JSON.stringify(b) }), "Réglages enregistrés.")} />}
       </>}
       </main>

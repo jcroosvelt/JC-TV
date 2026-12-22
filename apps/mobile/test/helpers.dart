@@ -93,6 +93,14 @@ MockClient fakeServer({Map<String, dynamic>? config, bool down = false, List<Map
       case 'POST /api/prayer-requests':
         sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
         return j({'id': 'p1'}, 201);
+      case 'GET /api/mass-intentions/options':
+        return j({'types': [{'id': 't1', 'kind': 'type', 'label': 'Action de grâce', 'active': true}, {'id': 't2', 'kind': 'type', 'label': 'Requiem (pour un défunt)', 'active': true}],
+          'circumstances': [{'id': 'c1', 'kind': 'circumstance', 'label': 'Anniversaire de mariage', 'active': true}]});
+      case 'GET /api/mass-intentions':
+        return j([{'id': 'i1', 'typeLabel': 'Requiem (pour un défunt)', 'circumstanceLabel': '', 'forWhom': 'Paul', 'details': '', 'preferredDate': null, 'status': 'scheduled', 'scheduledDate': '2030-05-02', 'response': 'Messe de 7 h', 'createdAt': '2030-01-01T10:00:00.000Z'}]);
+      case 'POST /api/mass-intentions':
+        sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return j({'id': 'i2'}, 201);
       case 'POST /api/pastoral-requests':
         sent?.add(jsonDecode(req.body) as Map<String, dynamic>);
         return j({'id': 'r1'}, 201);

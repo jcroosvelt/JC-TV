@@ -326,14 +326,14 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
 
 /* ---------- Dons ---------- */
 class DonatePage extends StatefulWidget {
-  /// Destination présélectionnée (ex. « intention_messe » depuis l'accueil).
+  /// Destination présélectionnée.
   final String? fund;
   const DonatePage({super.key, this.fund});
   @override
   State<DonatePage> createState() => _DonatePageState();
 }
 
-const donationFunds = ['general', 'quete', 'denier', 'intention_messe', 'construction', 'charity', 'other'];
+const donationFunds = ['general', 'quete', 'denier', 'construction', 'charity', 'other'];
 
 class _DonatePageState extends State<DonatePage> {
   final _amount = TextEditingController(), _ref = TextEditingController(), _note = TextEditingController();

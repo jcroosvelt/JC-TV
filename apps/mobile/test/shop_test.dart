@@ -119,7 +119,7 @@ void main() {
     expect(find.textContaining('confirmé après réponse'), findsWidgets);
   });
 
-  testWidgets('accueil : raccourcis « Faire un don » et « Intention de messe » (destination présélectionnée)', (t) async {
+  testWidgets('accueil : raccourcis « Faire un don » et « Intention de messe » (parcours distinct des dons)', (t) async {
     t.view.physicalSize = const Size(800, 2400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -135,7 +135,7 @@ void main() {
     expect(find.text('Faire un don'), findsOneWidget);
     await t.tap(find.text('Intention de messe'));
     await t.pumpAndSettle();
-    expect(find.text('Intention de messe'), findsWidgets); // destination présélectionnée dans le formulaire
-    expect(find.text('Destination du don'), findsOneWidget);
+    expect(find.text('Type de messe'), findsOneWidget);       // page dédiée, pas le formulaire de don
+    expect(find.text('Destination du don'), findsNothing);
   });
 }

@@ -122,4 +122,14 @@ describe("fuseau horaire et isolation", () => {
     expect((await ok.json()).reading.reference).toBe("Jean 3, 1");
     expect((await dailyRoute(new Request("http://x/api/daily?date=nimporte", h))).status).toBe(400);
   });
+  it("prières programmées 7 jours d'avance : chacune n'apparaît que son jour, retirer la masque", async () => {
+    const days = Array.from({ length: 7 }, (_, k) => new Date(Date.UTC(2027, 0, 10 + k)).toISOString().slice(0, 10));
+    for (const [k, d] of days.entries()) await upsertPrayer(editor, d, { title: `Prière ${k}`, body: `Texte ${k}`, status: "published" });
+    for (const [k, d] of days.entries()) expect((await getDaily(member, d)).prayer).toMatchObject({ title: `Prière ${k}` });
+    expect((await getDaily(member, "2027-01-17")).prayer).toBeNull();
+    const week = await listDaily(editor, days[0]!, days[6]!);
+    expect(week.prayers.map((p: { status: string }) => p.status)).toEqual(Array(7).fill("published"));
+    await upsertPrayer(editor, days[3]!, { title: "Prière 3", body: "Texte 3", status: "draft" });
+    expect((await getDaily(member, days[3]!)).prayer).toBeNull();
+  });
 });

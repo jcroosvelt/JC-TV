@@ -9,6 +9,7 @@ import '../../ui/user_avatar.dart';
 import '../bible/bible_page.dart';
 import '../daily/prayer_page.dart';
 import '../member/member_pages.dart';
+import '../member/mass_intention_page.dart';
 import '../shop/shop_pages.dart';
 import '../media/radio_widgets.dart';
 import '../daily/reading_section.dart';
@@ -90,7 +91,7 @@ class _HomePageState extends State<HomePage> {
       (t('bible'), Icons.menu_book_rounded, go('bible', () => const BiblePage())),
       (t('prayer'), Icons.volunteer_activism_rounded, go('prayer', () => const PrayerPage())),
       (t('donate'), Icons.volunteer_activism_outlined, go('donations', () => const DonatePage())),
-      (t('f_intention_messe'), Icons.church_rounded, go('donations', () => const DonatePage(fund: 'intention_messe'))),
+      (t('f_intention_messe'), Icons.church_rounded, go('donations', () => const MassIntentionPage())),
       (t('tileIntentions'), Icons.favorite_rounded, go('requests', () => const PrayerRequestPage())),
       (t('tilePastoral'), Icons.support_agent_rounded, go('pastoral', () => const PastoralRequestPage())),
       (t('shop'), Icons.storefront_rounded, go('shop', () => const ShopPage())),
