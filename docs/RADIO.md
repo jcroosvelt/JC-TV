@@ -1,5 +1,9 @@
 # La radio de l'église — comment ça marche (version simple)
 
+## Lecteur (pause, reprise)
+
+Le tableau de bord affiche un vrai lecteur : morceau à l'antenne, barre de progression, pause/reprise, suivant, répétition, arrêt, puis « À suivre ». La pause fige l'horloge de la radio côté serveur (`paused_at`, fonction SQL `eff_now`, migration 0025) ; à la reprise, la suite est décalée de la durée de la pause. Une pause oubliée plus de 30 minutes ferme la radio. Les auditeurs finissent leur réserve de quelques secondes puis attendent. Non fait : curseur de position, réorganisation de la file.
+
 ## En une phrase
 L'app **écoute** une radio qui existe déjà sur internet ; elle ne fabrique pas la radio. L'église doit donc avoir un « flux radio » (une adresse internet qui diffuse le son en continu).
 

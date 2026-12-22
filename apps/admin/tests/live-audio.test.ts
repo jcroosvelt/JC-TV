@@ -9,7 +9,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { splitMp3 } from "@/lib/mp3-frames";
-import { addSegment, currentLiveAudio, removeQueuedTrack, setLoopMode, skipTrack, id3Timestamp, KEEP_SEGMENTS, playlistFor, segmentFor, startLiveAudio, stopLiveAudio } from "@/lib/live-audio";
+import { addSegment, currentLiveAudio, removeQueuedTrack, setLoopMode, skipTrack, pauseRadio, resumeRadio, id3Timestamp, KEEP_SEGMENTS, playlistFor, segmentFor, startLiveAudio, stopLiveAudio } from "@/lib/live-audio";
 
 const ADMIN_URL = process.env.TEST_ADMIN_URL ?? "postgres://postgres@localhost:5433/postgres";
 const DB = `jctv_lau_${process.pid}`;
@@ -343,6 +343,34 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     await stopAll();
     await expect(skipTrack(admin, r.id)).rejects.toMatchObject({ status: 404 });
   });
+  it("pause : l'horloge de la radio est figée (rien de nouveau à l'antenne, pas de fermeture) ; la reprise décale la suite de la durée de la pause", async () => {
+    await stopAll();
+    const r = await startLiveAudio(admin, { title: "Pause", mode: "playlist" }, "https://egl.test");
+    const k = (await owner.query("SELECT stream_key FROM live_audio_sessions WHERE id=$1", [r.id])).rows[0].stream_key as string;
+    await upTrack(r.id, 440, 30, "Long"); await upTrack(r.id, 660, 9, "Court");
+    await expect(pauseRadio(member, r.id)).rejects.toMatchObject({ status: 403 });
+    await expect(resumeRadio(admin, r.id)).rejects.toMatchObject({ status: 409 });                 // pas en pause
+    const before = (await playlistFor(A, k))!.text;
+    await pauseRadio(admin, r.id);
+    await expect(pauseRadio(admin, r.id)).rejects.toMatchObject({ status: 409 });                  // déjà en pause
+    expect((await currentLiveAudio(admin))!.pausedAt).not.toBeNull();
+    // Cinq minutes passent « dans la vraie vie » : on recule tout, y compris l'instant de la pause.
+    await owner.query("UPDATE live_audio_sessions SET paused_at = paused_at - interval '300 seconds' WHERE id=$1", [r.id]);
+    await shift(r.id, -300);
+    const during = (await playlistFor(A, k))!;
+    expect(during.ended).toBe(false);                                                                // sans la pause, la radio serait déjà fermée
+    expect(during.text).toBe(before);                                                                // les auditeurs ne reçoivent rien de nouveau
+    const q = (await currentLiveAudio(admin))!;
+    expect(q.queue!.map((x) => x.state)).toEqual(["playing", "queued"]);
+    await resumeRadio(admin, r.id);
+    const after = (await currentLiveAudio(admin))!;
+    expect(after.pausedAt).toBeNull();
+    const wait = new Date(after.queue![1]!.airAt).getTime() - Date.now();
+    expect(wait).toBeGreaterThan(-2000); expect(wait).toBeLessThan(25_000);                          // « Court » passe à l'antenne après la fin de « Long », pas 5 minutes plus tôt
+    await contiguous(r.id);
+    await stopAll();
+  });
+
   it("dix morceaux au maximum par diffusion", async () => {
     const r = await startLiveAudio(admin, { title: "Dix", mode: "playlist" }, "https://egl.test");
     for (let n = 0; n < 10; n++) await addSegment(admin, r.id, n, 6000, mp3(440), true);       // 10 débuts de morceau

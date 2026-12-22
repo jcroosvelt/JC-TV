@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { splitMp3 } from "@/lib/mp3-frames";
+import { RadioPlayer } from "./radio-player";
 
 type QueueTrack = { seq: number; title: string; airAt: string; endsAt: string; state: "playing" | "queued" | "done"; copy?: boolean };
 type LoopMode = "off" | "one" | "all";
-type Live = { id: string; mediaId: string; mode: "live" | "playlist"; startedAt: string; lastSeq: number | null; endMs: number; lastSegmentAt: string | null; loopMode?: LoopMode; queue?: QueueTrack[] } | null;
+type Live = { id: string; mediaId: string; mode: "live" | "playlist"; startedAt: string; lastSeq: number | null; endMs: number; lastSegmentAt: string | null; loopMode?: LoopMode; pausedAt?: string | null; now?: string; queue?: QueueTrack[] } | null;
 type Api = <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
 type Job = { seq: number; ms: number; body: Blob };
 
@@ -310,28 +311,7 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
       {!capturing && live?.mode === "playlist" && (
         <>
           <p className="alert" role="status"><strong>La radio est à l&apos;antenne.</strong> Les morceaux passent l&apos;un après l&apos;autre, en temps réel, même si vous fermez cette page. Quand il n&apos;y a plus rien à jouer, la radio s&apos;arrête seule et tout est effacé.</p>
-          <div className="actions" role="group" aria-label="Lecteur">
-            <label>Répéter{" "}
-              <select value={live.loopMode ?? "off"} onChange={(e) => void run(async () => { await api(`/api/admin/live-audio/${live.id}/loop`, { method: "POST", body: JSON.stringify({ mode: e.target.value }) }); await refresh(); }, "Répétition modifiée.")}>
-                <option value="off">Non</option>
-                <option value="one">Le morceau à l&apos;antenne</option>
-                <option value="all">Toute la liste</option>
-              </select>
-            </label>
-            <button type="button" className="btn btn-ghost" onClick={() => void run(async () => { await api(`/api/admin/live-audio/${live.id}/skip`, { method: "POST", body: "{}" }); await refresh(); }, "Passage au morceau suivant.")}>Passer au morceau suivant ⏭</button>
-          </div>
-          {live.loopMode && live.loopMode !== "off" && <p className="muted">Répétition active : la radio ne s&apos;arrête pas toute seule et garde les morceaux envoyés en mémoire. Choisissez « Non » ou arrêtez la radio pour tout effacer. Pour retirer un morceau de la boucle, arrêtez la radio et recommencez.</p>}
-          <ol aria-label="File d'attente de la radio">
-            {(live.queue ?? []).filter((q) => q.state !== "done").map((q) => (
-              <li key={q.seq}>
-                <strong>{q.title}</strong>{q.copy ? " ↻" : ""}{" "}
-                <span className="muted">
-                  {q.state === "playing" ? `à l'antenne, jusqu'à ${new Date(q.endsAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : `en attente, vers ${new Date(q.airAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}
-                </span>{" "}
-                {q.state === "queued" && <button type="button" className="btn btn-ghost btn-sm" aria-label={`Retirer ${q.title} de la file`} onClick={() => void run(async () => { await api(`/api/admin/live-audio/${live.id}/track?seq=${q.seq}`, { method: "DELETE" }); await refresh(); }, "Morceau retiré de la file.")}>Retirer</button>}
-              </li>
-            ))}
-          </ol>
+          <RadioPlayer live={live} api={api} run={run} refresh={refresh} onStop={() => void stop()} />
           {!upload && (
             <>
               <label>Ajouter à la file (MP3, 10 morceaux au plus en attente)

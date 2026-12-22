@@ -1,5 +1,8 @@
 # Changelog
 
+## Lecteur de radio
+- Lecteur complet dans le tableau de bord (progression, pause/reprise, suivant, répétition, arrêt) ; migration 0025.
+
 ## [Non publié]
 ### Corrigé
 - Lot 18 : « Mot de passe oublié ? » (app et page de connexion) → demande à l'administrateur → lien à usage unique de 24 h généré dans Équipe et membres, page `/reinitialiser` (migration 0018, ADR-020) ; bouton radio toujours visible sur l'accueil (« Bientôt disponible » sans flux publié) ; architecture vidéo et direct préparée (docs/VIDEO.md, ADR-019, docs/RADIO.md).
