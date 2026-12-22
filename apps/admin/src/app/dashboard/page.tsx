@@ -44,12 +44,13 @@ const I = {
   heart: "M12 20s-8-4.7-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.300 12 20 12 20z", bag: "M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0", gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.5-2.3 1a7 7 0 0 0-2-1.2L14.300 3h-4l-.3 2.600a7 7 0 0 0-2 1.200l-2.300-1-2 3.500 2 1.500a7 7 0 0 0 0 2.400l-2 1.500 2 3.500 2.300-1a7 7 0 0 0 2 1.200l.3 2.600h4l.3-2.600a7 7 0 0 0 2-1.200l2.300 1 2-3.500-2-1.500c.1-.4.100-.8.100-1.200",
 };
 function Icon({ d }: { d: string }) { return <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>; }
-function Overview({ me, stats, go }: { me: Me; stats: { annonces: number; evenements: number; medias: number; demandes: number; signalements: number }; go: (t: string) => void }) {
+function Overview({ me, stats, go, tabs }: { me: Me; tabs: Tab[]; stats: { annonces: number; evenements: number; medias: number; demandes: number; signalements: number }; go: (t: string) => void }) {
   const first = me.user.displayName.trim().split(/\s+/)[0];
   const cards: [string, number, string, string][] = [["Annonces publiées", stats.annonces, "annonces", "#4f46e5"], ["Événements à venir", stats.evenements, "evenements", "#0891b2"], ["Médias publiés", stats.medias, "medias", "#7c3aed"], ["Demandes à traiter", stats.demandes, "demandes", "#db2777"]];
   return (<>
-    <section className="hero"><h2>Bonjour {first} 👋</h2><p>Voici l'essentiel de votre paroisse. Toutes les sections sont sur cette page : touchez un chiffre pour y aller.</p></section>
+    <section className="hero"><h2>Bonjour {first} 👋</h2><p>Voici l'essentiel de votre paroisse. Toutes les sections sont sur cette page : touchez un bouton pour y aller.</p></section>
     <div className="stats">{cards.map(([l, n, k, c]) => <button key={k} className="stat" onClick={() => go(k)} style={{ ["--c" as string]: c }}><span>{l}</span><strong>{n}</strong></button>)}</div>
+    <nav className="launcher" aria-label="Sections">{tabs.filter((t) => t.key !== "accueil").map((t) => <button key={t.key} className="tile" onClick={() => go(t.key)}><span className="tico"><Icon d={t.icon} />{t.badge ? <span className="pill">{t.badge}</span> : null}</span><span>{t.label}</span></button>)}</nav>
   </>);
 }
 
@@ -126,7 +127,8 @@ export default function Dashboard() {
         </header>
         {err && <div role="alert" className="alert alert-err">{err}</div>}
         {msg && <div role="status" className="alert alert-ok">{msg}</div>}
-        <Overview me={me} stats={stats} go={go} />
+        <button className="totop" aria-label="Retour aux boutons" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>↑ Menu</button>
+        <Overview me={me} stats={stats} go={go} tabs={tabs} />
       <Sec k="lecture" />
       {vis("lecture") && <>
       {can("content.write") && <section className="card">

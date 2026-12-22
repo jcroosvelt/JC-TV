@@ -52,3 +52,10 @@ nav .nav{flex:none}
 .sec{margin:34px 0 14px;padding-top:12px;border-top:2px solid var(--line);scroll-margin-top:84px;display:flex;align-items:center;gap:10px}
 .top .avatar{flex:none}
 .top{flex-wrap:wrap}
+
+.launcher{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:18px 0 6px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;min-height:104px;padding:14px 10px;border:1px solid var(--line);background:#fff;border-radius:var(--r);font:inherit;font-weight:600;font-size:14px;color:inherit;cursor:pointer;transition:transform .12s,box-shadow .15s}
+.tile:hover,.tile:focus-visible{transform:translateY(-2px);box-shadow:0 10px 24px rgba(30,27,75,.12)}
+.tile .tico{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#eef0ff,#f3e8ff);color:#4f46e5}
+.tile .tico .ico{width:24px;height:24px}.tile .pill{position:absolute;top:-6px;right:-10px}
+.totop{position:fixed;right:16px;bottom:16px;z-index:20;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-weight:700;color:#fff;background:linear-gradient(135deg,#4f46e5,#7c3aed);box-shadow:0 8px 22px rgba(79,70,229,.4);cursor:pointer}
