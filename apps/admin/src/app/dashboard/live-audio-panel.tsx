@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { splitMp3 } from "@/lib/mp3-frames";
 
-type Live = { id: string; mediaId: string; mode: "live" | "playlist"; startedAt: string; readyAt: string | null; expiresAt: string | null; lastSeq: number | null; lastSegmentAt: string | null } | null;
+type QueueTrack = { seq: number; title: string; airAt: string; endsAt: string; state: "playing" | "queued" | "done" };
+type Live = { id: string; mediaId: string; mode: "live" | "playlist"; startedAt: string; lastSeq: number | null; endMs: number; lastSegmentAt: string | null; queue?: QueueTrack[] } | null;
 type Api = <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
 type Job = { seq: number; ms: number; body: Blob };
 
@@ -47,6 +48,12 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
 
   const refresh = useCallback(async () => { setLive(await api<Live>("/api/admin/live-audio")); }, [api]);
   useEffect(() => { void refresh(); }, [refresh]);
+  const queueLive = live?.mode === "playlist";
+  useEffect(() => {                                       // la file avance toute seule : on rafraîchit l'état de temps en temps
+    if (!queueLive) return;
+    const t = setInterval(() => void refresh(), 10_000);
+    return () => clearInterval(t);
+  }, [queueLive, refresh]);
   useEffect(() => { mutedRef.current = muted; }, [muted]);
   useEffect(() => {
     if (!capturing) return;
@@ -61,36 +68,42 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
   useEffect(() => { if (typeof navigator !== "undefined" && navigator.mediaDevices) void listDevices(); }, [listDevices]);
 
   /**
-   * Musique : le navigateur découpe les MP3 aux limites de trames et les envoie d'avance (bien plus vite que la durée du morceau),
-   * le serveur les publie d'un bloc. Lecture fluide, indépendante de cet ordinateur ; tout est effacé à la fin.
+   * Radio : les MP3 sont découpés aux limites de trames dans le navigateur et envoyés d'avance (bien plus vite que leur durée).
+   * Le serveur les met à la suite dans la file d'attente et les fait passer à l'antenne en temps réel, l'un après l'autre.
+   * On peut en ajouter à tout moment ; quand la file est vide, la radio s'arrête et tout est effacé.
    * Renvoie false si un fichier n'est pas un MP3 exploitable (on retombe alors sur l'encodage en direct).
    */
   async function startPlaylist(): Promise<boolean> {
+    const queued = live?.mode === "playlist" ? live : null;
     const split = [];
     for (const f of files) {
       if (f.size > 40_000_000) { setProblem(`« ${f.name} » dépasse 40 Mo.`); return true; }
       const sp = splitMp3(new Uint8Array(await f.arrayBuffer()));
-      if (!sp) { setProblem(`« ${f.name} » n'est pas un MP3 standard (MPEG-1 couche 3) : diffusion en direct classique utilisée à la place.`); return false; }
+      if (!sp) { setProblem(`« ${f.name} » n'est pas un MP3 standard (MPEG-1 couche 3).${queued ? "" : " Diffusion en direct classique utilisée à la place."}`); return !!queued; }
       split.push({ name: f.name, sp });
     }
     const total = split.reduce((a, x) => a + x.sp.segments.length, 0);
     const bytes = split.reduce((a, x) => a + x.sp.segments.reduce((b, g) => b + g.bytes.length, 0), 0);
-    if (bytes > 60_000_000) { setProblem("Liste trop lourde (60 Mo maximum au total)."); return true; }
-    let id = "";
-    try { id = (await api<{ id: string }>("/api/admin/live-audio", { method: "POST", body: JSON.stringify({ title, mode: "playlist" }) })).id; }
-    catch (e) { setProblem(e instanceof Error ? e.message : "Démarrage impossible."); return true; }
+    if (bytes > 60_000_000) { setProblem("Trop lourd (60 Mo maximum à la fois dans la file)."); return true; }
+    let id = queued?.id ?? "";
+    if (!id) {
+      try { id = (await api<{ id: string }>("/api/admin/live-audio", { method: "POST", body: JSON.stringify({ title, mode: "playlist" }) })).id; }
+      catch (e) { setProblem(e instanceof Error ? e.message : "Démarrage impossible."); return true; }
+    }
     cancelUpload.current = false;
-    let seq = 0, cum = 0, done = 0;
+    let seq = queued ? (queued.lastSeq ?? -1) + 1 : 0, cum = queued?.endMs ?? 0, done = 0, trackFirst = -1;
     setUpload({ done: 0, total, name: split[0]?.name ?? "" });
     try {
       for (const t of split) for (const [i, g] of t.sp.segments.entries()) {
         if (cancelUpload.current) throw new Error("annulé");
+        if (i === 0) trackFirst = seq;
         const before = cum; cum += (g.samples * 1000) / t.sp.sampleRate;
         const ms = Math.round(cum) - Math.round(before);                      // cumul arrondi : aucune dérive entre les morceaux
+        const name = encodeURIComponent(t.name.replace(/\.[^.]+$/, "").slice(0, 200));
         let ok = false;
         for (let a = 0; a < 6 && !ok; a++) {
           try {
-            const r = await fetch(`/api/admin/live-audio/${id}/segment?seq=${seq}&ms=${ms}${i === 0 ? "&disc=1" : ""}`, { method: "POST", headers: { "content-type": "audio/mpeg" }, body: g.bytes as BodyInit });
+            const r = await fetch(`/api/admin/live-audio/${id}/segment?seq=${seq}&ms=${ms}${i === 0 ? `&disc=1&title=${name}` : ""}`, { method: "POST", headers: { "content-type": "audio/mpeg" }, body: g.bytes as BodyInit });
             if (r.ok) ok = true;
             else if (r.status >= 400 && r.status < 500 && r.status !== 429) throw new Error((await r.json().catch(() => null))?.error ?? "Refusé par le serveur.");
             else throw new Error("temporaire");
@@ -99,18 +112,20 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
         if (!ok) throw new Error("Connexion perdue pendant l'envoi.");
         seq++; done++; setUpload({ done, total, name: t.name });
       }
-      await api(`/api/admin/live-audio/${id}/ready`, { method: "POST", body: "{}" });
     } catch (e) {
-      await api(`/api/admin/live-audio/${id}/stop`, { method: "POST", body: "{}" }).catch(() => undefined);
+      // Un morceau envoyé à moitié ne doit pas passer à l'antenne : on le retire (ou on arrête la radio si elle vient d'être créée et est vide).
+      if (!queued && trackFirst <= 0) await api(`/api/admin/live-audio/${id}/stop`, { method: "POST", body: "{}" }).catch(() => undefined);
+      else if (trackFirst >= 0) await api(`/api/admin/live-audio/${id}/track?seq=${trackFirst}`, { method: "DELETE" }).catch(() => undefined);
       if (!(e instanceof Error && e.message === "annulé")) setProblem(e instanceof Error ? e.message : "Envoi impossible.");
     }
-    setUpload(null); await refresh();
+    setFiles([]); setUpload(null); await refresh();
     return true;
   }
 
   async function start() {
     setProblem("");
     if (source === "files" && files.length) { if (await startPlaylist()) return; }
+    if (live) { setProblem("Une diffusion est déjà en cours."); return; }
     if (source === "mic" && !navigator.mediaDevices?.getUserMedia) { setProblem("Ce navigateur ne permet pas d'utiliser le micro (HTTPS requis)."); return; }
     let stream: MediaStream | null = null;
     if (source === "files" && files.length === 0) { setProblem("Choisissez au moins un fichier audio."); return; }
@@ -231,7 +246,7 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
   stopRef.current = stop;
   return (
     <section className="card" aria-labelledby="live-audio-title">
-      <h2 id="live-audio-title">Diffuser du son en direct</h2>
+      <h2 id="live-audio-title">Radio : micro et file de morceaux</h2>
       {upload && (
         <>
           <p><strong>Envoi en cours</strong> — {upload.name} · {upload.done}/{upload.total}</p>
@@ -250,7 +265,7 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
             </select>
           </label>
           {source === "files" && (
-            <label>Fichiers MP3 (envoyés d&apos;avance, lus l&apos;un après l&apos;autre)
+            <label>Morceaux MP3 (mis en file, lus l&apos;un après l&apos;autre)
               <input type="file" accept="audio/*" multiple onChange={(e) => { const all = Array.from(e.target.files ?? []); setFiles(all.slice(0, 10)); setProblem(all.length > 10 ? "Dix morceaux au maximum : les 10 premiers ont été gardés." : ""); }} />
             </label>
           )}
@@ -266,14 +281,14 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
               ))}
             </ol>
           )}
-          {source === "files" && <p className="muted">Jusqu&apos;à 10 morceaux par diffusion, lus dans l&apos;ordre ci-dessus. Les fichiers sont envoyés au serveur en quelques secondes, puis la musique est publiée et vous pouvez fermer cette page. Les fidèles l&apos;écoutent chacun depuis le début. Tout est effacé à la fin (durée de la musique + 20 minutes) ou quand vous cliquez sur « Retirer ». Format MP3 conseillé (60 Mo maximum au total) ; un autre format passe par la diffusion en direct classique. Ne diffusez que de la musique dont l&apos;église a les droits.</p>}
+          {source === "files" && <p className="muted">Comme une vraie radio : les morceaux passent à la suite, en temps réel, et les fidèles qui ouvrent la radio entendent ce qui passe à ce moment. Vous pouvez en ajouter d&apos;autres à tout moment, pendant la lecture : ils jouent dès que le précédent est terminé. Quand il n&apos;y a plus rien, la radio s&apos;arrête et chaque morceau joué est effacé du serveur. Vous pouvez fermer cette page une fois les fichiers envoyés. MP3 conseillé (60 Mo maximum à la fois) ; un autre format passe par la diffusion en direct classique. Ne diffusez que ce dont l&apos;église a les droits.</p>}
           {source === "mic" && <label>Micro
             <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
               <option value="">Micro par défaut</option>
               {devices.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Micro ${i + 1}`}</option>)}
             </select>
           </label>}
-          <div className="actions"><button className="btn" disabled={!title.trim()} onClick={() => void start()}>Démarrer la diffusion</button></div>
+          <div className="actions"><button className="btn" disabled={!title.trim()} onClick={() => void start()}>{source === "files" ? "Mettre en ligne la radio" : "Démarrer la diffusion"}</button></div>
         </>
       )}
       {capturing && (
@@ -289,13 +304,34 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
           </div>
         </>
       )}
-      {!capturing && !upload && live?.mode === "playlist" && live.readyAt && (
+      {!capturing && live?.mode === "playlist" && (
         <>
-          <p className="alert" role="status"><strong>Musique publiée.</strong> Les fidèles l&apos;écoutent depuis la radio de l&apos;app (chacun depuis le début). Vous pouvez fermer cette page. Elle sera retirée et effacée automatiquement{live.expiresAt ? ` vers ${new Date(live.expiresAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : ""}, ou tout de suite avec le bouton.</p>
-          <div className="actions"><button className="btn btn-danger" onClick={() => void stop()}>Retirer et effacer maintenant</button></div>
+          <p className="alert" role="status"><strong>La radio est à l&apos;antenne.</strong> Les morceaux passent l&apos;un après l&apos;autre, en temps réel, même si vous fermez cette page. Quand il n&apos;y a plus rien à jouer, la radio s&apos;arrête seule et tout est effacé.</p>
+          <ol aria-label="File d'attente de la radio">
+            {(live.queue ?? []).filter((q) => q.state !== "done").map((q) => (
+              <li key={q.seq}>
+                <strong>{q.title}</strong>{" "}
+                <span className="muted">
+                  {q.state === "playing" ? `à l'antenne, jusqu'à ${new Date(q.endsAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : `en attente, vers ${new Date(q.airAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}
+                </span>{" "}
+                {q.state === "queued" && <button type="button" className="btn btn-ghost btn-sm" aria-label={`Retirer ${q.title} de la file`} onClick={() => void run(async () => { await api(`/api/admin/live-audio/${live.id}/track?seq=${q.seq}`, { method: "DELETE" }); await refresh(); }, "Morceau retiré de la file.")}>Retirer</button>}
+              </li>
+            ))}
+          </ol>
+          {!upload && (
+            <>
+              <label>Ajouter à la file (MP3, 10 morceaux au plus en attente)
+                <input type="file" accept="audio/*" multiple onChange={(e) => { const all = Array.from(e.target.files ?? []); setFiles(all.slice(0, 10)); setProblem(all.length > 10 ? "Dix morceaux au maximum à la fois." : ""); }} />
+              </label>
+              <div className="actions">
+                <button className="btn" disabled={!files.length} onClick={() => void startPlaylist()}>Ajouter à la file</button>
+                <button className="btn btn-danger" onClick={() => void stop()}>Arrêter la radio et tout effacer</button>
+              </div>
+            </>
+          )}
         </>
       )}
-      {!capturing && !upload && live && !(live.mode === "playlist" && live.readyAt) && (
+      {!capturing && !upload && live && live.mode !== "playlist" && (
         <>
           <p className="alert" role="status">Une diffusion est marquée « en cours » mais ce navigateur n&apos;envoie plus de son (onglet fermé ?). Elle se clôture seule après 2 minutes sans son, ou vous pouvez la terminer maintenant.</p>
           <div className="actions"><button className="btn btn-danger" onClick={() => void stop()}>Terminer la diffusion</button></div>

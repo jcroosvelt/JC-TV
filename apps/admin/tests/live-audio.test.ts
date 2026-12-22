@@ -9,7 +9,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { splitMp3 } from "@/lib/mp3-frames";
-import { addSegment, currentLiveAudio, readyLiveAudio, id3Timestamp, KEEP_SEGMENTS, playlistFor, segmentFor, startLiveAudio, stopLiveAudio } from "@/lib/live-audio";
+import { addSegment, currentLiveAudio, removeQueuedTrack, id3Timestamp, KEEP_SEGMENTS, playlistFor, segmentFor, startLiveAudio, stopLiveAudio } from "@/lib/live-audio";
 
 const ADMIN_URL = process.env.TEST_ADMIN_URL ?? "postgres://postgres@localhost:5433/postgres";
 const DB = `jctv_lau_${process.pid}`;
@@ -167,37 +167,93 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     expect(splitMp3(new Uint8Array(Buffer.from("Ceci n'est pas de la musique. ".repeat(500))))).toBeNull();
     expect(splitMp3(new Uint8Array(0))).toBeNull();
   });
-  it("envoi, publication d'un bloc, lecture complète (VOD) lisible, puis effacement à la fin", async () => {
+  const upTrack = async (id: string, hz: number, secs: number, title: string) => {
+    const last = (await owner.query("SELECT COALESCE(max(seq),-1) AS m, COALESCE(max(start_ms+duration_ms),0) AS e FROM live_audio_segments WHERE session_id=$1", [id])).rows[0];
+    let seq = Number(last.m) + 1, cum = Number(last.e);
+    const sp = splitMp3(new Uint8Array(track(hz, secs)))!;
+    const first = seq;
+    for (const [i, g] of sp.segments.entries()) {
+      const before = cum; cum += (g.samples * 1000) / sp.sampleRate;
+      await addSegment(admin, id, seq++, Math.round(cum) - Math.round(before), Buffer.from(g.bytes), i === 0, i === 0 ? title : "");
+    }
+    return { first, next: seq };
+  };
+  const shift = (id: string, secs: number) => owner.query("UPDATE live_audio_segments SET air_at = air_at + make_interval(secs => $2) WHERE session_id=$1", [id, secs]);
+  const airTimes = async (id: string) => (await owner.query("SELECT seq, extract(epoch from air_at) AS t, duration_ms FROM live_audio_segments WHERE session_id=$1 ORDER BY seq", [id])).rows.map((r) => ({ seq: Number(r.seq), t: Number(r.t), d: Number(r.duration_ms) / 1000 }));
+
+  it("file d'attente : les morceaux passent à la suite, en temps réel ; on en ajoute pendant la lecture", async () => {
     for (const r of (await owner.query("SELECT id FROM live_audio_sessions WHERE status='live'")).rows) await stopLiveAudio(admin, r.id);
-    const r = await startLiveAudio(admin, { title: "Chants de la chorale", mode: "playlist" }, "https://egl.test");
+    const r = await startLiveAudio(admin, { title: "Radio de l'église", mode: "playlist" }, "https://egl.test");
     const k = (await owner.query("SELECT stream_key FROM live_audio_sessions WHERE id=$1", [r.id])).rows[0].stream_key as string;
     expect(await playlistFor(A, k)).toBeNull();
-    let seq = 0, cum = 0; const dir = mkdtempSync(join(tmpdir(), "pl-"));
-    for (const [hz, secs] of [[440, 14], [660, 9]] as const) {
-      const sp = splitMp3(new Uint8Array(track(hz, secs)))!;
-      for (const [i, g] of sp.segments.entries()) {
-        const before = cum; cum += (g.samples * 1000) / sp.sampleRate;
-        expect(await addSegment(admin, r.id, seq++, Math.round(cum) - Math.round(before), Buffer.from(g.bytes), i === 0)).toMatchObject({ duplicate: false });
-      }
-    }
-    expect(await playlistFor(A, k)).toBeNull();                                                   // pas publiée tant que « prêt » n'est pas demandé
-    expect((await owner.query("SELECT status FROM media_items WHERE id=$1", [r.mediaId])).rows[0].status).toBe("draft");
-    await expect(readyLiveAudio(member, r.id)).rejects.toMatchObject({ status: 403 });
-    await readyLiveAudio(admin, r.id);
-    expect((await owner.query("SELECT status FROM media_items WHERE id=$1", [r.mediaId])).rows[0].status).toBe("published");
-    await expect(addSegment(admin, r.id, seq, 6000, mp3(440))).rejects.toMatchObject({ status: 409 });   // plus d'ajout après publication
-    const p = (await playlistFor(A, k))!;
-    expect(p.text).toContain("#EXT-X-PLAYLIST-TYPE:VOD"); expect(p.text).toContain("#EXT-X-ENDLIST");
-    expect(p.text.match(/#EXT-X-DISCONTINUITY/g)).toHaveLength(1);                               // un seul changement de morceau (pas avant le premier)
-    writeFileSync(join(dir, "index.m3u8"), p.text);
-    for (let n = 0; n < seq; n++) writeFileSync(join(dir, `${n}.mp3`), (await segmentFor(A, k, n))!);
-    const out = execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", join(dir, "index.m3u8")]).toString();
-    expect(Number(out)).toBeGreaterThan(22.5); expect(Number(out)).toBeLessThan(24);              // 14 s + 9 s
-    expect((await currentLiveAudio(admin))?.mode).toBe("playlist");
-    await stopLiveAudio(admin, r.id);
-    await owner.query("UPDATE live_audio_sessions SET ended_at = now() - interval '2 minutes' WHERE id=$1", [r.id]);
+    const a = await upTrack(r.id, 440, 40, "Chant d'entrée");
+    expect((await owner.query("SELECT status FROM media_items WHERE id=$1", [r.mediaId])).rows[0].status).toBe("published");   // en ligne dès le premier morceau
+    const t = await airTimes(r.id);
+    expect(t[0]!.t).toBeLessThan(Date.now() / 1000 - 15);                                          // premier morceau antidaté : l'auditeur a de l'avance
+    for (let i = 1; i < t.length; i++) expect(t[i]!.t).toBeCloseTo(t[i - 1]!.t + t[i - 1]!.d, 2);   // segments sans trou ni chevauchement
+    const endA = t[t.length - 1]!.t + t[t.length - 1]!.d;
+    await shift(r.id, 3600);                                                                       // tout à venir : rien n'est à l'antenne
     expect(await playlistFor(A, k)).toBeNull();
-    expect((await owner.query("SELECT count(*)::int n FROM live_audio_segments WHERE session_id=$1", [r.id])).rows[0].n).toBe(0);   // le son est effacé
+    const b = await upTrack(r.id, 660, 9, "Gloria");                                                // ajouté pendant que la file existe : à la suite du précédent
+    const t2 = await airTimes(r.id);
+    expect(t2[b.first]!.t).toBeCloseTo(endA + 3600, 2);
+    expect((await currentLiveAudio(admin))!.queue!.map((q) => [q.title, q.state])).toEqual([["Chant d'entrée", "queued"], ["Gloria", "queued"]]);
+    const c = await upTrack(r.id, 880, 8, "Credo");
+    await expect(removeQueuedTrack(member, r.id, b.first)).rejects.toMatchObject({ status: 403 });
+    await removeQueuedTrack(admin, r.id, b.first);                                                  // on retire « Gloria » : « Credo » avance et se recolle
+    const q = (await currentLiveAudio(admin))!.queue!;
+    expect(q.map((x) => x.title)).toEqual(["Chant d'entrée", "Credo"]);
+    const t3 = await airTimes(r.id);
+    expect(t3.map((x) => x.seq)).toEqual(t3.map((_, i) => i));                                       // numéros de segments toujours consécutifs
+    expect(t3[b.first]!.t).toBeCloseTo(endA + 3600, 2);
+    expect(c.first).toBeGreaterThan(b.first);
+    // Passage à l'antenne : on ramène l'heure pour que « Chant d'entrée » soit en cours.
+    await shift(r.id, -3600);
+    await expect(removeQueuedTrack(admin, r.id, 0)).rejects.toMatchObject({ status: 409 });          // déjà à l'antenne
+    const p = (await playlistFor(A, k))!;
+    expect(p.ended).toBe(false); expect(p.text).not.toContain("ENDLIST"); expect(p.text).toContain("#EXT-X-MEDIA-SEQUENCE:0");
+    expect(p.text.match(/\.mp3/g)!.length).toBeLessThanOrEqual(t3.length);
+    expect((await currentLiveAudio(admin))!.queue![0]!.state).toBe("playing");
+    // Tout est passé depuis longtemps : la radio s'arrête seule, la file vide ferme tout.
+    await owner.query("UPDATE live_audio_segments SET air_at = air_at - interval '10 minutes' WHERE session_id=$1", [r.id]);
+    const end = (await playlistFor(A, k))!;
+    expect(end.ended).toBe(true); expect(end.text).toContain("#EXT-X-ENDLIST");
+    expect(await currentLiveAudio(admin)).toBeNull();
+    expect((await owner.query("SELECT status FROM media_items WHERE id=$1", [r.mediaId])).rows[0].status).toBe("draft");
+    await expect(addSegment(admin, r.id, 999, 6000, mp3(440))).rejects.toMatchObject({ status: 404 });
+    await startLiveAudio(admin, { title: "Nouvelle émission", mode: "playlist" }, "https://egl.test");   // on peut repartir
+    for (const x of (await owner.query("SELECT id FROM live_audio_sessions WHERE status='live'")).rows) await stopLiveAudio(admin, x.id);
+  });
+  it("lecture continue lisible (ffprobe) à travers un changement de morceau, avec séquence de discontinuité cohérente", async () => {
+    const r = await startLiveAudio(admin, { title: "Deux morceaux", mode: "playlist" }, "https://egl.test");
+    const k = (await owner.query("SELECT stream_key FROM live_audio_sessions WHERE id=$1", [r.id])).rows[0].stream_key as string;
+    await upTrack(r.id, 440, 14, "Un"); await upTrack(r.id, 660, 9, "Deux");
+    await shift(r.id, -3600);                                                                        // tout est passé : la fenêtre montre la fin
+    await owner.query("UPDATE live_audio_sessions SET started_at = now() WHERE id=$1", [r.id]);
+    const p = (await playlistFor(A, k))!;
+    expect(p.text).toMatch(/#EXT-X-DISCONTINUITY-SEQUENCE:\d+/);
+    const n = (await owner.query("SELECT count(*)::int n FROM live_audio_segments WHERE session_id=$1", [r.id])).rows[0].n as number;
+    const dir = mkdtempSync(join(tmpdir(), "pl-"));
+    writeFileSync(join(dir, "index.m3u8"), p.text + (p.text.includes("ENDLIST") ? "" : "#EXT-X-ENDLIST\n"));
+    for (let i = 0; i < n; i++) { const g = await segmentFor(A, k, i); if (g) writeFileSync(join(dir, `${i}.mp3`), g); }
+    const out = execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", join(dir, "index.m3u8")]).toString();
+    expect(Number(out)).toBeGreaterThan(10);
+    for (const x of (await owner.query("SELECT id FROM live_audio_sessions WHERE status='live'")).rows) await stopLiveAudio(admin, x.id);
+  });
+  it("le morceau joué est effacé de la base : il ne reste que le morceau en cours et la suite", async () => {
+    const r = await startLiveAudio(admin, { title: "Purge", mode: "playlist" }, "https://egl.test");
+    const k = (await owner.query("SELECT stream_key FROM live_audio_sessions WHERE id=$1", [r.id])).rows[0].stream_key as string;
+    const a = await upTrack(r.id, 440, 14, "Premier"); const b = await upTrack(r.id, 660, 100, "Deuxième");
+    await shift(r.id, -100);                                                                         // « Deuxième » a commencé il y a ~2 min
+    await playlistFor(A, k);
+    const left = (await owner.query("SELECT min(seq)::int AS m FROM live_audio_segments WHERE session_id=$1", [r.id])).rows[0].m as number;
+    expect(left).toBe(b.first);
+    expect(a.next).toBe(b.first);
+    expect(await segmentFor(A, k, 0)).toBeNull();
+    const p = (await playlistFor(A, k))!;
+    expect(p.text).toContain(`#EXT-X-MEDIA-SEQUENCE:`);
+    expect(p.text).toMatch(/#EXT-X-DISCONTINUITY-SEQUENCE:1/);                                       // le changement de morceau précédent est compté
+    for (const x of (await owner.query("SELECT id FROM live_audio_sessions WHERE status='live'")).rows) await stopLiveAudio(admin, x.id);
   });
   it("dix morceaux au maximum par diffusion", async () => {
     const r = await startLiveAudio(admin, { title: "Dix", mode: "playlist" }, "https://egl.test");
@@ -206,17 +262,9 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     await addSegment(admin, r.id, 10, 6000, mp3(440), false);                                  // suite du dernier morceau : acceptée
     await stopLiveAudio(admin, r.id);
   });
-  it("une liste publiée expire seule (durée + 20 min) et le son est alors effacé ; une liste jamais terminée est abandonnée", async () => {
-    const r = await startLiveAudio(admin, { title: "Courte", mode: "playlist" }, "https://egl.test");
-    await addSegment(admin, r.id, 0, 6000, mp3(440));
-    await readyLiveAudio(admin, r.id);
-    expect(await currentLiveAudio(admin)).not.toBeNull();
-    await owner.query("UPDATE live_audio_sessions SET expires_at = now() - interval '1 minute' WHERE id=$1", [r.id]);
-    expect(await currentLiveAudio(admin)).toBeNull();
-    expect((await owner.query("SELECT status FROM media_items WHERE id=$1", [r.mediaId])).rows[0].status).toBe("draft");
+  it("une file jamais alimentée est abandonnée", async () => {
     const r2 = await startLiveAudio(admin, { title: "Abandonnée", mode: "playlist" }, "https://egl.test");
-    await addSegment(admin, r2.id, 0, 6000, mp3(440));
-    await owner.query("UPDATE live_audio_sessions SET last_segment_at = now() - interval '5 minutes' WHERE id=$1", [r2.id]);
+    await owner.query("UPDATE live_audio_sessions SET started_at = now() - interval '5 minutes' WHERE id=$1", [r2.id]);
     expect(await currentLiveAudio(admin)).toBeNull();
   });
 });

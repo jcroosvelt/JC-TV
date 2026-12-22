@@ -16,6 +16,6 @@ export async function POST(req: Request, ctx: Ctx) {
     const len = Number(r.headers.get("content-length") ?? "0");
     if (len > MAX_SEGMENT_BYTES) throw new AuthError(400, "Segment trop gros.");
     const bytes = Buffer.from(await r.arrayBuffer());
-    return NextResponse.json(await addSegment(a, id, Number(q.get("seq")), Number(q.get("ms")), bytes, q.get("disc") === "1"));
+    return NextResponse.json(await addSegment(a, id, Number(q.get("seq")), Number(q.get("ms")), bytes, q.get("disc") === "1", (q.get("title") ?? "").slice(0, 200)));
   })(req);
 }

@@ -140,3 +140,8 @@
 **Complément ADR-021 (rétention).** Demande du propriétaire : rien ne doit rester une fois la lecture finie. Les segments sont supprimés `GRACE_SECONDS` = 60 s après la fin (nettoyage paresseux + tâche quotidienne). Seules des métadonnées (début/fin, titre) restent, supprimées après 1 jour.
 
 **Complément ADR-021 (musique envoyée d'avance).** Pour la musique, mode « liste de lecture » : découpe côté navigateur aux limites de trames MP3 (aucun réencodage), envoi rapide, publication d'un bloc en HLS VOD, expiration automatique, effacement. Raison : lecture plus fluide que l'encodage temps réel. Refusé : GitHub comme stockage (dépôt public de code, droits d'auteur de la musique, jeton d'écriture à exposer).
+
+## ADR-022 — Radio en file d'attente à antenne synchronisée
+**Contexte :** la liste publiée d'un bloc (VOD) faisait écouter chaque fidèle depuis le début ; l'église veut une vraie radio : morceaux à la suite, ajout à tout moment, arrêt quand tout est joué.
+**Décision :** playlist HLS « live » calculée côté serveur à partir d'heures de passage (`air_at`) ; fenêtre glissante ; file vide pendant 20 s = fin ; morceaux joués purgés après 90 s. Pas de nouveau service externe (Vercel + Neon).
+**Conséquences :** l'horloge du serveur fait foi ; l'ordre d'écoute est le même pour tous ; retrait d'un morceau en attente = renumérotation des suivants (jamais annoncés). Limite : stockage temporaire en base (60 Mo à la fois).
