@@ -15,7 +15,7 @@ Actions humaines requises plus tard : comptes Neon, Vercel, Firebase, Apple Deve
 
 ## Tâches planifiées et push (Lot 11)
 Variables d'environnement Vercel du projet de l'église (en plus de `DATABASE_URL` et `CHURCH_SLUG`) :
-- `CRON_SECRET` : chaîne aléatoire d'au moins 16 caractères. Vercel l'envoie automatiquement en `Authorization: Bearer` à la route `/api/jobs/run` programmée dans `apps/admin/vercel.json` (une fois par jour à 04:17 UTC).
+- `CRON_SECRET` : chaîne aléatoire d'au moins 16 caractères. Vercel l'envoie automatiquement en `Authorization: Bearer` à la route `/api/jobs/run` programmée dans `apps/admin/vercel.json` (une fois par jour à 13:17 UTC).
 - `FCM_SERVICE_ACCOUNT_JSON` (facultatif) : contenu JSON du compte de service Firebase de l'église. Sans lui, les notifications restent visibles dans l'app mais ne sont pas poussées sur les téléphones.
 Migration à appliquer : `0008_notifications_chat.sql` (le runner `pnpm --filter @jc-tv/database migrate` s'en charge).
 

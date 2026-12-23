@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withChurch } from "./db";
+import { liveStarted } from "./auto-notify";
 import { isYoutubeHost, youtubeId, youtubeUrl } from "./youtube";
 import { refreshYoutubeLives } from "./youtube-live";
 import { AuthError, requirePermission, type SessionInfo } from "./auth";
@@ -56,7 +57,7 @@ export async function createMedia(actor: SessionInfo, raw: unknown) {
   const d = p.data;
   if (d.kind === "live" && !d.liveStatus) throw bad("État du direct requis (scheduled, live ou ended).");
   if (d.kind !== "live" && d.liveStatus) throw bad("L'état de direct ne concerne que les directs.");
-  return withChurch(actor.churchId, async (tx) => {
+  const created = await withChurch(actor.churchId, async (tx) => {
     const row = (await tx.query(
       `INSERT INTO media_items(church_id,kind,media_type,title,description,speaker,playback_url,thumbnail_url,rights,live_status,scheduled_at,status,published_at,created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, CASE WHEN $12='published' THEN now() END, $13) RETURNING ${cols}`,
@@ -64,6 +65,8 @@ export async function createMedia(actor: SessionInfo, raw: unknown) {
     await tx.query("INSERT INTO audit_logs(church_id,actor_user_id,action,entity,entity_id) VALUES ($1,$2,'media.create','media',$3)", [actor.churchId, actor.userId, row.id]);
     return row;
   });
+  await liveStarted(actor.churchId, created);
+  return created;
 }
 
 export async function updateMedia(actor: SessionInfo, id: string, raw: unknown) {
@@ -73,8 +76,8 @@ export async function updateMedia(actor: SessionInfo, id: string, raw: unknown) 
   if (!p.success) throw bad(p.error.issues[0]?.message);
   const d = p.data;
   const has = (k: keyof typeof d) => k in d;
-  return withChurch(actor.churchId, async (tx) => {
-    const cur = (await tx.query("SELECT kind FROM media_items WHERE id = $1 FOR UPDATE", [id])).rows[0];
+  const { row: updated, started } = await withChurch(actor.churchId, async (tx) => {
+    const cur = (await tx.query("SELECT kind, live_status, status FROM media_items WHERE id = $1 FOR UPDATE", [id])).rows[0];
     if (!cur) throw new AuthError(404, "Média introuvable.");
     if (d.liveStatus && cur.kind !== "live") throw bad("L'état de direct ne concerne que les directs.");
     const row = (await tx.query(
@@ -87,6 +90,8 @@ export async function updateMedia(actor: SessionInfo, id: string, raw: unknown) 
       [id, d.mediaType ?? null, d.title ?? null, d.description ?? null, d.speaker ?? null, d.playbackUrl ?? null, has("thumbnailUrl"), d.thumbnailUrl ?? null,
        d.rights ?? null, d.liveStatus ?? null, has("scheduledAt"), d.scheduledAt ?? null, d.status ?? null])).rows[0];
     await tx.query("INSERT INTO audit_logs(church_id,actor_user_id,action,entity,entity_id) VALUES ($1,$2,'media.update','media',$3)", [actor.churchId, actor.userId, id]);
-    return row;
+    return { row, started: cur.live_status !== "live" || cur.status !== "published" };     // pas de notification pour une simple correction
   });
+  if (started) await liveStarted(actor.churchId, updated);
+  return updated;
 }

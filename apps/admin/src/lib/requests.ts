@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withChurch, type Tx } from "./db";
+import { pastoralAnswered } from "./auto-notify";
 import { AuthError, requirePermission, type SessionInfo } from "./auth";
 import { rateLimit } from "./rate-limit";
 
@@ -193,13 +194,22 @@ export async function updatePastoralRequestStaff(a: SessionInfo, id: string, raw
   if (!uuid.safeParse(id).success) throw new AuthError(404, "Demande introuvable.");
   const p = PastoralStaffPatch.safeParse(raw);
   if (!p.success || Object.keys(p.data).length === 0) throw bad(p.success ? "Rien à modifier." : p.error.issues[0]?.message);
-  return withChurch(a.churchId, async (tx) => {
+  let notice: { userId: string; state: string } | null = null;
+  const result = await withChurch(a.churchId, async (tx) => {
+    const before = (await tx.query("SELECT user_id, status, response FROM pastoral_requests WHERE id = $1 FOR UPDATE", [id])).rows[0];
     const r = await tx.query("UPDATE pastoral_requests SET status = COALESCE($2,status), response = COALESCE($3,response), handled_by = $4, updated_at = now() WHERE id = $1 RETURNING id",
       [id, p.data.status ?? null, p.data.response ?? null, a.userId]);
     if (!r.rowCount) throw new AuthError(404, "Demande introuvable.");
     await audit(tx, a, "pastoral_request.update", "pastoral_request", id);
-    return (await tx.query(`SELECT ${pastoralOwn} FROM pastoral_requests WHERE id = $1`, [id])).rows[0];
+    const row = (await tx.query(`SELECT ${pastoralOwn} FROM pastoral_requests WHERE id = $1`, [id])).rows[0];
+    const answered = row.response && row.response !== before.response;
+    if (before.user_id && (answered || (row.status !== before.status && ["scheduled", "done"].includes(row.status))))
+      notice = { userId: before.user_id, state: `${row.status}|${row.response ?? ""}` };
+    return row;
   });
+  const n = notice as { userId: string; state: string } | null;
+  if (n) await pastoralAnswered(a.churchId, id, n.userId, n.state);
+  return result;
 }
 
 /** Boîte de réception du personnel autorisé. Chaque consultation est tracée. Les demandes annulées par leur auteur restent visibles. */

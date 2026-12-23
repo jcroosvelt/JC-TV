@@ -1,5 +1,9 @@
 # Changelog
 
+## Notifications automatiques
+- Radio à l'antenne, direct vidéo, rappel la veille d'un événement, état des commandes, réponse aux demandes pastorales.
+- Interrupteurs dans le tableau de bord. Tâche quotidienne déplacée à 13:17 UTC. Migration 0028.
+
 ## Corrections radio et notifications
 - Pause : silence continu au lieu d'un flux figé (les auditeurs ne réentendent plus la dernière minute).
 - Répétition : morceaux sautés ou déplacés répétés en entier ; plus de mauvais passage recopié après un changement de file.

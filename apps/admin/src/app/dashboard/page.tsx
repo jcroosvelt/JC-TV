@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api, css } from "../ui";
+import { AutoNotifyPanel } from "./auto-notify-panel";
 import { ShopPanel } from "./shop-panel";
 import { PrayersPanel } from "./prayers-panel";
 import { MembersPanel } from "./members-panel";
@@ -231,6 +232,7 @@ export default function Dashboard() {
 
       </>}
       <Sec k="notifications" />
+      {vis("notifications") && <AutoNotifyPanel />}
       {vis("notifications") && <>
       {can("content.write") && <CampaignForm events={evs} onCreate={(b) => run(() => api("/api/admin/notifications", { method: "POST", body: JSON.stringify(b) }), "Notification enregistrée.")} />}
       {can("content.write") && <section className="card">

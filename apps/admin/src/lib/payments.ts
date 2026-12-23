@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withChurch, type Tx } from "./db";
+import { orderChanged } from "./auto-notify";
 import { AuthError, requirePermission, type SessionInfo } from "./auth";
 import { restock } from "./shop";
 
@@ -80,7 +81,8 @@ export async function verifyTransaction(a: SessionInfo, id: string, raw: unknown
   if (!z.string().uuid().safeParse(id).success) throw new AuthError(404, "Transaction introuvable.");
   const d = parse(z.object({ decision: z.enum(["confirm", "reject"]), reason: z.string().trim().max(300).default("") }).strict(), raw);
   if (d.decision === "reject" && !d.reason) throw bad("Motif du rejet requis.");
-  return withChurch(a.churchId, async (tx) => {
+  let order: string | null = null;
+  const result = await withChurch(a.churchId, async (tx) => {
     const t = (await tx.query("SELECT id, order_id, donation_id, status FROM payment_transactions WHERE id = $1 FOR UPDATE", [id])).rows[0];
     if (!t) throw new AuthError(404, "Transaction introuvable.");
     if (t.status !== "to_verify") throw new AuthError(409, "Cette transaction a déjà été traitée.");
@@ -93,8 +95,11 @@ export async function verifyTransaction(a: SessionInfo, id: string, raw: unknown
     else await tx.query("UPDATE donations SET status=$2 WHERE id=$1", [t.donation_id, ok ? "confirmed" : "rejected"]);
     await event(tx, a, id, ok ? "confirmed" : "rejected", ok ? "" : d.reason);
     await audit(tx, a, ok ? "payment.confirm" : "payment.reject", "payment_transaction", id);
+    order = t.order_id;
     return { status: ok ? ("confirmed" as const) : ("rejected" as const) };
   });
+  if (order) await orderChanged(a.churchId, order, result.status === "confirmed" ? "paid" : "rejected");
+  return result;
 }
 
 /** Remboursement MANUEL tracé (l'argent est rendu hors application). */

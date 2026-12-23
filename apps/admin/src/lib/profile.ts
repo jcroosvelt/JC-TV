@@ -154,7 +154,7 @@ export async function processDeletion(a: SessionInfo, id: string, decision: "pro
     if (d.user_id === a.userId) throw new AuthError(409, "Un administrateur ne peut pas traiter sa propre suppression.");
     const uid = d.user_id as string;
     for (const t of ["event_registrations", "prayer_requests", "pastoral_requests", "consent_records", "data_export_requests",
-                     "notification_devices", "notification_preferences", "live_chat_messages", "chat_sanctions", "prayer_comments", "prayer_support"])
+                     "notification_campaigns", "notification_devices", "notification_preferences", "live_chat_messages", "chat_sanctions", "prayer_comments", "prayer_support"])
       await tx.query(`DELETE FROM ${t} WHERE user_id = $1`, [uid]);
     // Boutique et dons : conservés pour la comptabilité, mais détachés de la personne.
     await tx.query("UPDATE orders SET user_id = NULL, contact_name = '', contact_phone = '', delivery_address = '', note = '' WHERE user_id = $1", [uid]);

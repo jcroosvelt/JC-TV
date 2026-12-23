@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { withChurch, type Tx } from "./db";
+import { radioStarted } from "./auto-notify";
 import { AuthError, requirePermission, type SessionInfo } from "./auth";
 
 /** Fenêtre de lecture proposée aux auditeurs (segments les plus récents). */
@@ -224,7 +225,8 @@ export async function addSegment(actor: SessionInfo, sessionId: string, seq: num
   if (upload && (!z.string().uuid().safeParse(upload.id).success || !Number.isSafeInteger(upload.index) || !Number.isSafeInteger(upload.count) || upload.index < 0 || upload.index >= upload.count || upload.count > MAX_PLAYLIST_SEGMENTS)) throw bad("Segment invalide.");
   if (bytes.length > MAX_SEGMENT_BYTES) throw new AuthError(400, "Segment trop gros.");
   if (!looksLikeMp3(bytes)) throw bad("Segment audio invalide (MP3 attendu).");
-  return withChurch(actor.churchId, async (tx) => {
+  let started: string | null = null;                                                             // titre, quand ce segment met la radio à l'antenne
+  const result = await withChurch(actor.churchId, async (tx) => {
     const s = (await tx.query("SELECT id, mode, paused_at FROM live_audio_sessions WHERE id = $1 AND status = 'live' FOR UPDATE", [sessionId])).rows[0];
     if (!s) throw new AuthError(404, "Aucune diffusion en cours.");
     const playlist = s.mode === "playlist";
@@ -275,8 +277,11 @@ export async function addSegment(actor: SessionInfo, sessionId: string, seq: num
     if (!playlist) await tx.query("DELETE FROM live_audio_segments WHERE session_id = $1 AND seq < $2", [sessionId, seq - KEEP_SEGMENTS]);
     await tx.query("UPDATE live_audio_sessions SET last_segment_at = now() WHERE id = $1", [sessionId]);
     if (!playlist && seq === MIN_START_SEGMENTS - 1) await tx.query("UPDATE media_items SET status = 'published', published_at = now(), updated_at = now() WHERE id = (SELECT media_id FROM live_audio_sessions WHERE id = $1)", [sessionId]);
+    if (!last) started = (await tx.query("SELECT m.title FROM live_audio_sessions s JOIN media_items m ON m.id = s.media_id WHERE s.id = $1", [sessionId])).rows[0]?.title ?? null;
     return { seq, duplicate: false };
   });
+  if (started) await radioStarted(actor.churchId, sessionId, started);
+  return result;
 }
 
 type Row = { duration_ms: number; data: Buffer; pos: number; uploadIdx?: number | null; len?: number | null };

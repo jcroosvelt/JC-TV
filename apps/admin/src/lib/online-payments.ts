@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { withChurch, type Tx } from "./db";
+import { orderChanged } from "./auto-notify";
 import { AuthError, type SessionInfo } from "./auth";
 import { getPaymentProvider, type ProviderStatus } from "./payment-providers";
 import { restock } from "./shop";
@@ -97,7 +98,8 @@ export async function applyProviderNotification(churchId: string, providerId: st
   try { status = await provider.fetchStatus(event.providerRef); }
   catch { throw new AuthError(502, "Vérification auprès du fournisseur impossible."); }   // le fournisseur réessaiera : rien n'est enregistré
 
-  return withChurch(churchId, async (tx) => {
+  let notice: { order: string; what: "paid" | "cancelled" } | null = null;
+  const result = await withChurch(churchId, async (tx) => {
     const t = (await tx.query("SELECT id, order_id, donation_id, status, amount_cents, currency FROM payment_transactions WHERE provider = $1 AND provider_ref = $2 FOR UPDATE", [providerId, event.providerRef])).rows[0];
     if (!t) return { outcome: "unknown_transaction" as const };
     if ((await tx.query("SELECT 1 FROM provider_webhook_events WHERE provider = $1 AND event_id = $2", [providerId, event.eventId])).rowCount) return { outcome: "duplicate" as const };
@@ -114,6 +116,7 @@ export async function applyProviderNotification(churchId: string, providerId: st
         if (t.order_id) await tx.query("UPDATE orders SET status = 'paid', updated_at = now() WHERE id = $1 AND status IN ('pending_payment','payment_to_verify')", [t.order_id]);
         else await tx.query("UPDATE donations SET status = 'confirmed' WHERE id = $1", [t.donation_id]);
         await ev(tx, churchId, t.id, null, "provider_confirmed");
+        if (t.order_id) notice = { order: t.order_id, what: "paid" };
         outcome = "applied";
       }
     } else if (status.state === "failed" && t.status === "pending") {
@@ -125,7 +128,7 @@ export async function applyProviderNotification(churchId: string, providerId: st
       await tx.query("UPDATE payment_transactions SET status = 'refunded', verified_at = now() WHERE id = $1", [t.id]);
       if (t.order_id) {
         const o = (await tx.query("SELECT status FROM orders WHERE id = $1 FOR UPDATE", [t.order_id])).rows[0];
-        if (o && o.status !== "completed") { await tx.query("UPDATE orders SET status = 'cancelled', updated_at = now() WHERE id = $1", [t.order_id]); await restock(tx, t.order_id); }
+        if (o && o.status !== "completed") { await tx.query("UPDATE orders SET status = 'cancelled', updated_at = now() WHERE id = $1", [t.order_id]); await restock(tx, t.order_id); notice = { order: t.order_id, what: "cancelled" }; }
         else await tx.query("UPDATE payment_transactions SET needs_review = true WHERE id = $1", [t.id]);   // commande déjà remise : décision humaine
       } else await tx.query("UPDATE donations SET status = 'rejected' WHERE id = $1", [t.donation_id]);
       await ev(tx, churchId, t.id, null, "provider_refunded");
@@ -134,6 +137,9 @@ export async function applyProviderNotification(churchId: string, providerId: st
     await record(tx, churchId, providerId, event.eventId, sha, outcome);
     return { outcome };
   });
+  const n = notice as { order: string; what: "paid" | "cancelled" } | null;
+  if (n) await orderChanged(churchId, n.order, n.what);
+  return result;
 }
 
 /** Les paiements en ligne restés « en cours » trop longtemps expirent (la commande redevient payable). Idempotent. */

@@ -104,7 +104,7 @@ export async function createCampaign(a: SessionInfo, raw: unknown) {
 
 export async function listCampaigns(a: SessionInfo) {
   requirePermission(a, "content.write");
-  return withChurch(a.churchId, async (tx) => (await tx.query(`SELECT ${campCols} FROM notification_campaigns ORDER BY created_at DESC LIMIT 100`)).rows);
+  return withChurch(a.churchId, async (tx) => (await tx.query(`SELECT ${campCols} FROM notification_campaigns WHERE audience <> 'user' ORDER BY created_at DESC LIMIT 100`)).rows);
 }
 
 export async function cancelCampaign(a: SessionInfo, id: string) {
@@ -146,6 +146,7 @@ export async function dispatchCampaign(churchId: string, id: string, actor: stri
           WHERE c.id = $2
             AND NOT EXISTS (SELECT 1 FROM notification_preferences p WHERE p.user_id = d.user_id AND p.category = c.category AND NOT p.enabled)
             AND (c.audience = 'all'
+                 OR (c.audience = 'user' AND d.user_id = c.user_id)
                  OR (c.audience = 'language' AND d.locale = c.language)
                  OR (c.audience = 'event' AND EXISTS (SELECT 1 FROM event_registrations r WHERE r.event_id = c.event_id AND r.user_id = d.user_id)))
          ON CONFLICT DO NOTHING`, [churchId, id]);
@@ -201,6 +202,7 @@ export async function myInbox(a: SessionInfo) {
       WHERE c.status = 'sent' AND c.sent_at > now() - interval '60 days'
         AND NOT EXISTS (SELECT 1 FROM notification_preferences p WHERE p.user_id = $1 AND p.category = c.category AND NOT p.enabled)
         AND (c.audience = 'all'
+             OR (c.audience = 'user' AND c.user_id = $1)
              OR (c.audience = 'event' AND EXISTS (SELECT 1 FROM event_registrations r WHERE r.event_id = c.event_id AND r.user_id = $1))
              OR (c.audience = 'language' AND EXISTS (SELECT 1 FROM notification_devices d WHERE d.user_id = $1 AND d.locale = c.language AND d.invalidated_at IS NULL)))
       ORDER BY c.sent_at DESC LIMIT 50`, [a.userId])).rows);

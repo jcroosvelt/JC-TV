@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withChurch, type Tx } from "./db";
+import { orderChanged } from "./auto-notify";
 import { AuthError, requirePermission, type SessionInfo } from "./auth";
 import { getPaymentProvider } from "./payment-providers";
 
@@ -220,7 +221,7 @@ const NEXT: Record<string, string[]> = { paid: ["ready", "completed"], ready: ["
 export async function updateOrderStatus(a: SessionInfo, orderId: string, raw: unknown) {
   requirePermission(a, "shop.write"); must(orderId, "Commande");
   const { status } = parse(z.object({ status: z.enum(["ready", "completed", "cancelled"]) }).strict(), raw);
-  return withChurch(a.churchId, async (tx) => {
+  const result = await withChurch(a.churchId, async (tx) => {
     const o = (await tx.query("SELECT status FROM orders WHERE id = $1 FOR UPDATE", [orderId])).rows[0];
     if (!o) throw new AuthError(404, "Commande introuvable.");
     if (status === "cancelled") {
@@ -239,4 +240,6 @@ export async function updateOrderStatus(a: SessionInfo, orderId: string, raw: un
     await audit(tx, a, `order.${status}`, "order", orderId);
     return { status };
   });
+  if (status !== "completed") await orderChanged(a.churchId, orderId, status);   // « remise » : la personne est là
+  return result;
 }

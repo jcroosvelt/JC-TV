@@ -155,3 +155,9 @@
 **Contexte :** l'administrateur veut un vrai lecteur (boucle d'un fichier ou de la liste) alors que les morceaux joués sont effacés (rien ne doit rester).
 **Décision :** colonne `loop_mode` ; en boucle, les originaux sont gardés et le serveur recopie les segments à la suite de la file (`loop_src` marque les copies) pour garder 45 s d'avance ; « passer au suivant » supprime la partie non annoncée du morceau et recolle la file.
 **Conséquences :** la recopie se déclenche à la lecture de la liste (pas de tâche de fond sur Vercel) ; en boucle, le son reste en base jusqu'à l'arrêt ; pas de pause ni de réorganisation.
+
+## ADR-024 — Notifications automatiques
+**Décision :** cinq envois automatiques (radio à l'antenne, direct vidéo, rappel la veille d'un événement, état d'une commande, réponse à une demande pastorale), activés par défaut, chacun coupable dans le tableau de bord (migration 0028). Ils passent par les campagnes existantes avec une clé anti-doublon ; la radio prévient au plus une fois toutes les 2 heures.
+**Vie privée :** commandes et demandes vont à la seule personne concernée (public `user`, catégorie `personal`), sans le contenu de la réponse ; le personnel ne les voit pas dans la liste des campagnes ; elles sont effacées avec le compte.
+**Rappels :** envoyés par l'unique tâche quotidienne, déplacée à 13:17 UTC (matin en Haïti). Un événement publié après cette heure pour le lendemain n'a pas de rappel. S'il y a des inscrits, eux seuls sont prévenus.
+**Non vérifié :** réception sur un vrai appareil (Web Push : clés VAPID nécessaires ; Android : boîte de réception seulement tant que Firebase n'est pas configuré).

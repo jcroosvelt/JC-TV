@@ -8,6 +8,7 @@ import { purgeChat } from "./chat";
 import { purgeDeliveries, runDueCampaigns } from "./notifications";
 import { expirePendingOnline } from "./online-payments";
 import { syncAelfReadings } from "./aelf";
+import { remindTomorrowEvents } from "./auto-notify";
 
 /** Authentifie l'appel planifié : `Authorization: Bearer <CRON_SECRET>` (Vercel Cron l'envoie lui-même quand CRON_SECRET est défini). */
 export function assertCronAuth(req: Request) {
@@ -22,6 +23,7 @@ export function assertCronAuth(req: Request) {
 export async function runJobs(churchId: string) {
   return {
     campaigns: await runDueCampaigns(churchId),
+    eventReminders: await remindTomorrowEvents(churchId),
     requestsPurged: await purgeExpiredRequests(churchId),
     chatMessagesPurged: await purgeChat(churchId),
     deliveriesPurged: await purgeDeliveries(churchId),

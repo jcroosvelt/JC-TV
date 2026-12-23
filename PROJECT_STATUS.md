@@ -1,6 +1,6 @@
 # État du projet
 
-**Dernière mise à jour :** 2026-12-19
+**Dernière mise à jour :** 2026-12-23
 **Phase :** Lot 15 — Préproduction et publication (en cours) ; production en ligne pour Saint Jude De Meyotte
 
 ## Lots
@@ -33,6 +33,7 @@
 | 19 | Diffusion audio en direct depuis le tableau de bord (micro → MP3 → HLS audio sur Vercel+Neon, sans Cloudflare) | Fait, testé (7 tests + essai Chromium avec micro simulé + lecture ffprobe). **Non vérifié** : écoute sur un vrai téléphone, vrai micro, charge réelle |
 | 20 | Modération des commentaires du mur de prière (liste + suppression par le personnel) | Fait, testé (212 tests + essai navigateur). Pas d'APK à refaire (dashboard/serveur) |
 | 15 | Préproduction et publication | **En cours** : CI au vert, production en ligne, pages légales publiques et suppression de compte livrées ; reste clé de signature, compte Play, Firebase, essais sur téléphone (docs/RELEASE.md) |
+| 21 | Notifications automatiques (ADR-024) | Fait, testé (5 tests + essai navigateur). **Non vérifié** : réception sur un vrai appareil |
 
 ## Décisions confirmées
 - Une application par église, code commun réutilisable (ADR-001).
