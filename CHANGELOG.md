@@ -1,5 +1,13 @@
 # Changelog
 
+## Corrections radio et notifications
+- Pause : silence continu au lieu d'un flux figé (les auditeurs ne réentendent plus la dernière minute).
+- Répétition : morceaux sautés ou déplacés répétés en entier ; plus de mauvais passage recopié après un changement de file.
+- Envoi de morceaux non interrompu par les commandes du lecteur ; annulation fiable.
+- Curseur utilisable pendant une répétition ; un passage sauté peut être rejoué.
+- Application web : la déconnexion désabonne l'appareil ; changement de clé VAPID géré ; vérification des directs YouTube plus rapide.
+- Migration 0027.
+
 ## Lecteur de radio
 - Lecteur complet dans le tableau de bord (progression, pause/reprise, suivant, répétition, arrêt) ; migration 0025.
 - Curseur de position (avancer / reculer dans le morceau) et ordre de la file modifiable (↑ ↓, glisser-déposer) ; migration 0026.

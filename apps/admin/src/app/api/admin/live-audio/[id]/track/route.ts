@@ -4,11 +4,11 @@ import { assertSameOrigin, handle, session } from "@/lib/http";
 import { removeQueuedTrack } from "@/lib/live-audio";
 
 type Ctx = { params: Promise<{ id: string }> };
-/** Retire de la file d'attente un morceau pas encore à l'antenne : DELETE ?seq=N. */
+/** Retire un passage de la file : DELETE ?item=uuid ; &abort=1 (envoi annulé) retire aussi un morceau déjà commencé. */
 export async function DELETE(req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   return handle(async (r) => {
     assertSameOrigin(r);
-    return NextResponse.json(await removeQueuedTrack(requirePermission((await session(r)).s, "media.write"), id, Number(new URL(r.url).searchParams.get("seq"))));
+    return NextResponse.json(await removeQueuedTrack(requirePermission((await session(r)).s, "media.write"), id, new URL(r.url).searchParams.get("item") ?? "", new URL(r.url).searchParams.get("abort") === "1"));
   })(req);
 }

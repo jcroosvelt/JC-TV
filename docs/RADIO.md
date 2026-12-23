@@ -1,11 +1,14 @@
 # La radio de l'église — comment ça marche (version simple)
 
-## Lecteur (pause, reprise)
+## Lecteur (pause, curseur, ordre, répétition)
 
-Le tableau de bord affiche un vrai lecteur : morceau à l'antenne, barre de progression, pause/reprise, suivant, répétition, arrêt, puis « À suivre ». La pause fige l'horloge de la radio côté serveur (`paused_at`, fonction SQL `eff_now`, migration 0025) ; à la reprise, la suite est décalée de la durée de la pause. Une pause oubliée plus de 30 minutes ferme la radio. Les auditeurs finissent leur réserve de quelques secondes puis attendent. 
-**Curseur de position** : on se place à n'importe quel endroit du morceau à l'antenne. Seul ce qui n'a jamais été annoncé aux auditeurs peut changer, donc le saut s'entend après leur petite réserve (10 à 25 s). Avancer coupe des segments (~10 s chacun, donc précision d'environ 10 s) ; reculer recopie les segments déjà lus (colonnes `pos_ms` = position dans le morceau d'origine, `splice` = segment recopié, migration 0026). Limites assumées : un passage coupé en avançant ne peut plus être rejoué (on se place sur le plus proche passage disponible après) ; les segments d'un morceau terminé sont effacés après 90 s ; **pendant une répétition, le premier passage d'un morceau d'origine ne peut être ni avancé ni reculé** (ses répétitions en dépendent, le serveur répond 409) ; de même, « Passer au suivant » sur ce premier passage raccourcit aussi les répétitions suivantes de ce morceau.
+Le tableau de bord affiche un lecteur : morceau à l'antenne, curseur de position, pause/reprise, suivant, répétition, arrêt, puis « À suivre » (↑ ↓ ou glisser-déposer, retirer). Tout ce qui est modifié n'est entendu qu'après la petite réserve des auditeurs (10 à 25 s).
 
-**Ordre de la file** : on déplace les morceaux d'origine en attente (↑ ↓ ou glisser-déposer, `POST /reorder`). Le morceau à l'antenne et ceux qui vont passer dans moins de ~12 s ne bougent pas ; les copies de répétition à venir sont retirées puis refaites dans le nouvel ordre. Aucun segment n'est perdu ni ajouté.
+- **Pause** : le serveur insère des segments muets (MP3 au format du morceau) devant la suite. Les lecteurs reçoivent un flux continu, sans se reconnecter ni rejouer. La position ne bouge pas. « Suivant » ou le curseur pendant une pause reprennent la lecture. Après 30 minutes de pause la radio s'arrête.
+- **Curseur** : avancer met des segments de côté (table `live_audio_parked`), reculer les remet à la suite ; rien n'est perdu tant que le morceau est à l'antenne. Précision : un segment (~10 s).
+- **Répétition** : un morceau sauté ou déplacé est ensuite répété en entier. Retirer un morceau d'origine retire aussi ses répétitions. Un morceau en cours d'envoi n'est répété qu'une fois complet.
+- **Envoi** : chaque segment est identifié par son morceau et son rang (les numéros sont attribués par le serveur) : sauter, mettre en pause ou réordonner pendant un envoi ne l'interrompt pas.
+- **Identité** : `track_id` = le fichier, `item_id` = un passage dans la file (migration 0027).
 
 ## En une phrase
 L'app **écoute** une radio qui existe déjà sur internet ; elle ne fabrique pas la radio. L'église doit donc avoir un « flux radio » (une adresse internet qui diffuse le son en continu).

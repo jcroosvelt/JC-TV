@@ -6,6 +6,7 @@ import 'api_client.dart';
 import 'church_config.dart';
 import 'radio_player.dart';
 import 'session_store.dart';
+import 'web_push.dart';
 import '../features/bible/bible.dart';
 
 enum AuthStatus { unknown, signedOut, signedIn }
@@ -167,6 +168,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    // Application web : cet appareil ne doit plus recevoir les notifications du compte qui part (appareil partagé).
+    final device = WebPush.stored('push_device');
+    if (device != null) {
+      try { await api.call('DELETE', '/api/me/devices/$device'); } catch (_) {}
+      await WebPush.unsubscribe();
+      WebPush.store('push_device', null);
+    }
     try {
       await api.logout();
     } catch (_) {/* la session locale est supprimée dans tous les cas */}

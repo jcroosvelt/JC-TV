@@ -5,7 +5,7 @@ import { addSegment, MAX_SEGMENT_BYTES } from "@/lib/live-audio";
 import { rateLimit } from "@/lib/rate-limit";
 
 type Ctx = { params: Promise<{ id: string }> };
-/** Un segment MP3 (≈ 6 s) envoyé par le navigateur : ?seq=N&ms=durée. */
+/** Un segment MP3 (≈ 6 s) envoyé par le navigateur : Direct : ?seq=N&ms=durée. File : ?track=uuid&i=rang&n=total&ms=durée (le serveur attribue les numéros). */
 export async function POST(req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   return handle(async (r) => {
@@ -16,6 +16,7 @@ export async function POST(req: Request, ctx: Ctx) {
     const len = Number(r.headers.get("content-length") ?? "0");
     if (len > MAX_SEGMENT_BYTES) throw new AuthError(400, "Segment trop gros.");
     const bytes = Buffer.from(await r.arrayBuffer());
-    return NextResponse.json(await addSegment(a, id, Number(q.get("seq")), Number(q.get("ms")), bytes, q.get("disc") === "1", (q.get("title") ?? "").slice(0, 200)));
+    return NextResponse.json(await addSegment(a, id, Number(q.get("seq") ?? "0"), Number(q.get("ms")), bytes, q.get("disc") === "1", (q.get("title") ?? "").slice(0, 200),
+      q.get("track") ? { id: q.get("track")!, index: Number(q.get("i")), count: Number(q.get("n")) } : undefined));
   })(req);
 }

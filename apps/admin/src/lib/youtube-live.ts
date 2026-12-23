@@ -43,9 +43,10 @@ export async function refreshYoutubeLives(churchId: string): Promise<number> {
                       AND (live_checked_at IS NULL OR live_checked_at < now() - make_interval(secs => $1)) ORDER BY live_checked_at NULLS FIRST LIMIT 3 FOR UPDATE SKIP LOCKED)
       RETURNING id, playback_url`, [LIVE_CHECK_INTERVAL_SECONDS])).rows);
   let ended = 0;
-  for (const d of due) {
-    const vid = youtubeId(d.playback_url as string);
-    const v = vid ? await verdictFor(vid) : "unknown";
+  // Pages lues en parallèle : la liste des médias n'attend au pire qu'un seul délai (4 s), pas trois.
+  const verdicts = await Promise.all(due.map(async (d) => { const vid = youtubeId(d.playback_url as string); return vid ? verdictFor(vid) : ("unknown" as const); }));
+  for (const [i, d] of due.entries()) {
+    const v = verdicts[i]!;
     await withChurch(churchId, async (tx) => {
       if (v === "live") await tx.query("UPDATE media_items SET live_end_checks = 0 WHERE id = $1", [d.id]);
       else if (v === "ended") {

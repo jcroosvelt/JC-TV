@@ -31,6 +31,9 @@
       var reg = await registration();
       await navigator.serviceWorker.ready;
       var sub = await reg.pushManager.getSubscription();
+      // Clé du serveur changée : l'ancien abonnement ne recevrait plus rien, on le refait.
+      var used = sub && sub.options && sub.options.applicationServerKey;
+      if (used && String(new Uint8Array(used)) !== String(key(publicKey))) { await sub.unsubscribe(); sub = null; }
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(publicKey) });
       return JSON.stringify(sub.toJSON());
     },

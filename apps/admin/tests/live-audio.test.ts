@@ -8,8 +8,9 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { randomUUID } from "node:crypto";
 import { splitMp3 } from "@/lib/mp3-frames";
-import { addSegment, currentLiveAudio, removeQueuedTrack, setLoopMode, skipTrack, pauseRadio, resumeRadio, seekTrack, reorderQueue, id3Timestamp, KEEP_SEGMENTS, playlistFor, segmentFor, startLiveAudio, stopLiveAudio } from "@/lib/live-audio";
+import { addSegment, currentLiveAudio, removeQueuedTrack, setLoopMode, skipTrack, pauseRadio, resumeRadio, seekTrack, reorderQueue, id3Timestamp, KEEP_SEGMENTS, playlistFor, segmentFor, startLiveAudio, stopLiveAudio, silentMp3 } from "@/lib/live-audio";
 
 const ADMIN_URL = process.env.TEST_ADMIN_URL ?? "postgres://postgres@localhost:5433/postgres";
 const DB = `jctv_lau_${process.pid}`;
@@ -167,16 +168,17 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     expect(splitMp3(new Uint8Array(Buffer.from("Ceci n'est pas de la musique. ".repeat(500))))).toBeNull();
     expect(splitMp3(new Uint8Array(0))).toBeNull();
   });
-  const upTrack = async (id: string, hz: number, secs: number, title: string) => {
-    const last = (await owner.query("SELECT COALESCE(max(seq),-1) AS m, COALESCE(max(start_ms+duration_ms),0) AS e FROM live_audio_segments WHERE session_id=$1", [id])).rows[0];
-    let seq = Number(last.m) + 1, cum = Number(last.e);
+  const upTrack = async (id: string, hz: number, secs: number, title: string, opts: { from?: number; to?: number; item?: string } = {}) => {
     const sp = splitMp3(new Uint8Array(track(hz, secs)))!;
-    const first = seq;
+    const item = opts.item ?? randomUUID();
+    let cum = 0;
     for (const [i, g] of sp.segments.entries()) {
       const before = cum; cum += (g.samples * 1000) / sp.sampleRate;
-      await addSegment(admin, id, seq++, Math.round(cum) - Math.round(before), Buffer.from(g.bytes), i === 0, i === 0 ? title : "");
+      if (i < (opts.from ?? 0) || i >= (opts.to ?? sp.segments.length)) continue;
+      await addSegment(admin, id, 0, Math.round(cum) - Math.round(before), Buffer.from(g.bytes), false, i === 0 ? title : "", { id: item, index: i, count: sp.segments.length });
     }
-    return { first, next: seq };
+    const r = (await owner.query("SELECT min(seq)::int AS f, max(seq)::int AS l FROM live_audio_segments WHERE session_id=$1 AND item_id=$2", [id, item])).rows[0];
+    return { item, first: r.f as number, next: (r.l as number) + 1, count: sp.segments.length };
   };
   const shift = (id: string, secs: number) => owner.query("UPDATE live_audio_segments SET air_at = air_at + make_interval(secs => $2) WHERE session_id=$1", [id, secs]);
   const airTimes = async (id: string) => (await owner.query("SELECT seq, extract(epoch from air_at) AS t, duration_ms FROM live_audio_segments WHERE session_id=$1 ORDER BY seq", [id])).rows.map((r) => ({ seq: Number(r.seq), t: Number(r.t), d: Number(r.duration_ms) / 1000 }));
@@ -199,8 +201,8 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     expect(t2[b.first]!.t).toBeCloseTo(endA + 3600, 2);
     expect((await currentLiveAudio(admin))!.queue!.map((q) => [q.title, q.state])).toEqual([["Chant d'entrée", "queued"], ["Gloria", "queued"]]);
     const c = await upTrack(r.id, 880, 8, "Credo");
-    await expect(removeQueuedTrack(member, r.id, b.first)).rejects.toMatchObject({ status: 403 });
-    await removeQueuedTrack(admin, r.id, b.first);                                                  // on retire « Gloria » : « Credo » avance et se recolle
+    await expect(removeQueuedTrack(member, r.id, b.item)).rejects.toMatchObject({ status: 403 });
+    await removeQueuedTrack(admin, r.id, b.item);                                                  // on retire « Gloria » : « Credo » avance et se recolle
     const q = (await currentLiveAudio(admin))!.queue!;
     expect(q.map((x) => x.title)).toEqual(["Chant d'entrée", "Credo"]);
     const t3 = await airTimes(r.id);
@@ -209,7 +211,7 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     expect(c.first).toBeGreaterThan(b.first);
     // Passage à l'antenne : on ramène l'heure pour que « Chant d'entrée » soit en cours.
     await shift(r.id, -3600);
-    await expect(removeQueuedTrack(admin, r.id, 0)).rejects.toMatchObject({ status: 409 });          // déjà à l'antenne
+    await expect(removeQueuedTrack(admin, r.id, (await currentLiveAudio(admin))!.queue![0]!.itemId)).rejects.toMatchObject({ status: 409 });          // déjà à l'antenne
     const p = (await playlistFor(A, k))!;
     expect(p.ended).toBe(false); expect(p.text).not.toContain("ENDLIST"); expect(p.text).toContain("#EXT-X-MEDIA-SEQUENCE:0");
     expect(p.text.match(/\.mp3/g)!.length).toBeLessThanOrEqual(t3.length);
@@ -343,32 +345,61 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     await stopAll();
     await expect(skipTrack(admin, r.id)).rejects.toMatchObject({ status: 404 });
   });
-  it("pause : l'horloge de la radio est figée (rien de nouveau à l'antenne, pas de fermeture) ; la reprise décale la suite de la durée de la pause", async () => {
+  const later = async (id: string, secs: number) => {                                      // « secs » secondes passent : tout recule, pause comprise
+    await shift(id, -secs);
+    await owner.query("UPDATE live_audio_sessions SET paused_at = paused_at - make_interval(secs => $2), started_at = started_at - make_interval(secs => $2) WHERE id=$1", [id, secs]);
+  };
+  const seqs = (text: string) => [...text.matchAll(/(\d+)\.mp3/g)].map((m) => Number(m[1]));
+  it("pause : les auditeurs reçoivent du silence en continu (pas de rediffusion), la position est figée, la reprise enchaîne la suite", async () => {
     await stopAll();
     const r = await startLiveAudio(admin, { title: "Pause", mode: "playlist" }, "https://egl.test");
     const k = (await owner.query("SELECT stream_key FROM live_audio_sessions WHERE id=$1", [r.id])).rows[0].stream_key as string;
     await upTrack(r.id, 440, 30, "Long"); await upTrack(r.id, 660, 9, "Court");
     await expect(pauseRadio(member, r.id)).rejects.toMatchObject({ status: 403 });
     await expect(resumeRadio(admin, r.id)).rejects.toMatchObject({ status: 409 });                 // pas en pause
-    const before = (await playlistFor(A, k))!.text;
     await pauseRadio(admin, r.id);
     await expect(pauseRadio(admin, r.id)).rejects.toMatchObject({ status: 409 });                  // déjà en pause
-    expect((await currentLiveAudio(admin))!.pausedAt).not.toBeNull();
-    // Cinq minutes passent « dans la vraie vie » : on recule tout, y compris l'instant de la pause.
-    await owner.query("UPDATE live_audio_sessions SET paused_at = paused_at - interval '300 seconds' WHERE id=$1", [r.id]);
-    await shift(r.id, -300);
-    const during = (await playlistFor(A, k))!;
-    expect(during.ended).toBe(false);                                                                // sans la pause, la radio serait déjà fermée
-    expect(during.text).toBe(before);                                                                // les auditeurs ne reçoivent rien de nouveau
-    const q = (await currentLiveAudio(admin))!;
-    expect(q.queue!.map((x) => x.state)).toEqual(["playing", "queued"]);
+    let last = seqs((await playlistFor(A, k))!.text).at(-1)!;
+    for (let i = 0; i < 4; i++) {                                                                    // on écoute pendant plusieurs minutes, par pas de 6 s
+      await later(r.id, 6);
+      const p = (await playlistFor(A, k))!;
+      expect(p.ended).toBe(false);
+      expect(seqs(p.text).at(-1)!).toBeGreaterThan(last);                                           // le flux avance : le lecteur ne croit pas à une panne
+      last = seqs(p.text).at(-1)!;
+      expect(p.text).toContain("#EXT-X-TARGETDURATION:10");
+    }
+    await later(r.id, 300);                                                                          // personne n'écoute pendant 5 minutes
+    const during = (await currentLiveAudio(admin))!;
+    expect(during.pausedAt).not.toBeNull();
+    expect(during.queue!.map((x) => [x.title, x.state])).toEqual([["Long", "playing"], ["Court", "queued"]]);
+    const frozen = during.queue![0]!.timeline!.filter((x) => x.d === 0);
+    expect(frozen.length).toBeGreaterThan(0);
+    expect(new Set(frozen.map((x) => x.p)).size).toBe(1);                                            // position immobile pendant le silence
+    expect(during.queue![0]!.totalMs!).toBeLessThan(31_000);                                         // le silence n'allonge pas le morceau
+    await contiguous(r.id);
     await resumeRadio(admin, r.id);
     const after = (await currentLiveAudio(admin))!;
     expect(after.pausedAt).toBeNull();
-    const wait = new Date(after.queue![1]!.airAt).getTime() - Date.now();
-    expect(wait).toBeGreaterThan(-2000); expect(wait).toBeLessThan(25_000);                          // « Court » passe à l'antenne après la fin de « Long », pas 5 minutes plus tôt
+    const wait = new Date(after.queue!.find((x) => x.title === "Court")!.airAt).getTime() - Date.now();
+    expect(wait).toBeGreaterThan(-2000); expect(wait).toBeLessThan(25_000);
     await contiguous(r.id);
-    await stopAll();
+    expect((await owner.query("SELECT count(*)::int AS n FROM live_audio_segments WHERE session_id=$1 AND silence AND air_at > now()", [r.id])).rows[0].n).toBe(0);
+    await pauseRadio(admin, r.id);                                                                   // pause oubliée plus de 30 minutes : la radio se ferme
+    await later(r.id, 31 * 60);
+    expect(await currentLiveAudio(admin)).toBeNull();
+  });
+
+  it("le segment muet de pause est un MP3 valide, silencieux, au format du morceau", () => {
+    const sp = splitMp3(new Uint8Array(track(440, 3)))!;
+    const q = silentMp3(Buffer.from(sp.segments[0]!.bytes), 5000)!;
+    expect(q.ms).toBeGreaterThan(4900); expect(q.ms).toBeLessThan(5100);
+    const dir = mkdtempSync(join(tmpdir(), "sil-")); writeFileSync(join(dir, "s.mp3"), q.data);
+    const out = execFileSync("ffmpeg", ["-v", "info", "-i", join(dir, "s.mp3"), "-af", "volumedetect", "-f", "null", "-"], { stdio: ["ignore", "pipe", "pipe"] });
+    void out;
+    const log = execFileSync("sh", ["-c", `ffmpeg -v info -i "${join(dir, "s.mp3")}" -af volumedetect -f null - 2>&1`]).toString();
+    expect(log).toContain("44100 Hz");
+    expect(Number(/max_volume: (-?[\d.]+) dB/.exec(log)![1])).toBeLessThan(-80);
+    expect(silentMp3(Buffer.from("pas du son"))).toBeNull();
   });
 
   const tlOf = async () => { const q = (await currentLiveAudio(admin))!.queue!.find((x) => x.state === "playing")!; return q; };
@@ -410,19 +441,62 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     expect(t2.timeline!.length).toBeGreaterThan(len1);
     expect((await owner.query("SELECT count(*)::int AS n FROM live_audio_segments WHERE session_id=$1 AND splice", [r.id])).rows[0].n).toBeGreaterThan(0);
     expect((await currentLiveAudio(admin))!.queue!.map((x) => x.title)).toEqual(["Long", "Court"]);  // les recopies ne créent pas de faux morceau
-    // Passage coupé en avançant : se placer dedans = plus proche passage disponible après.
-    const gapPos = seg(5).p + 500;
-    const r3 = await seekTrack(admin, r.id, { positionMs: gapPos });
+    // Un passage sauté en avançant se rejoue : il a été mis de côté, pas effacé.
+    const r3 = await seekTrack(admin, r.id, { positionMs: seg(5).p + 500 });
     expect(r3.seeked).toBe(true);
     await contiguous(r.id);
+    expect((await tlOf()).timeline!.filter((x) => x.p === seg(5).p).length).toBe(1);
     // Tout au bout : comme « suivant ».
     const r4 = await seekTrack(admin, r.id, { positionMs: total + 5000 });
     expect(r4.mode).toBe("end");
     await contiguous(r.id);
     expect((await playlistFor(A, k))!.text.startsWith("#EXTM3U")).toBe(true);
-    // Pendant une répétition, le premier passage d'un original ne se déplace pas.
+    await stopAll();
+  });
+
+  const posOf = async (id: string, item: string) => (await owner.query("SELECT pos_ms FROM live_audio_segments WHERE session_id=$1 AND item_id=$2 AND NOT silence ORDER BY seq", [id, item])).rows.map((x) => Number(x.pos_ms));
+  const copies = async (id: string, title: string) => (await currentLiveAudio(admin))!.queue!.filter((x) => x.copy && x.title === title);
+  it("répétition : un morceau sauté, ou déplacé avec le curseur, est ensuite répété en entier ; retirer un original retire ses répétitions", async () => {
+    await stopAll();
+    const r = await startLiveAudio(admin, { title: "Entier", mode: "playlist" }, "https://egl.test");
+    const a = await upTrack(r.id, 440, 70, "Long"); const b = await upTrack(r.id, 660, 9, "Court");
+    const full = await posOf(r.id, a.item);
     await setLoopMode(admin, r.id, { mode: "all" });
-    await expect(seekTrack(admin, r.id, { positionMs: 1000 })).rejects.toMatchObject({ status: 409 });
+    await seekTrack(admin, r.id, { positionMs: full.at(-2)! + 100 });                                // avancer pendant le premier passage
+    await skipTrack(admin, r.id);                                                                    // puis passer au suivant
+    await later(r.id, 8);
+    await currentLiveAudio(admin);
+    const c = (await copies(r.id, "Long"))[0]!;
+    expect(await posOf(r.id, c.itemId)).toEqual(full);                                               // la répétition reprend tout le morceau
+    await contiguous(r.id);
+    // « Court » est à l'antenne ou passé : on retire une répétition seule, puis un original en attente.
+    const d = await upTrack(r.id, 880, 9, "Nouveau");
+    await setLoopMode(admin, r.id, { mode: "all" });
+    await removeQueuedTrack(admin, r.id, d.item);
+    expect((await currentLiveAudio(admin))!.queue!.some((x) => x.title === "Nouveau")).toBe(false);
+    await contiguous(r.id);
+    void b;
+    await stopAll();
+  });
+
+  it("envoi d'un morceau pendant que la file bouge : saut, pause, répétition ou renvoi n'interrompent pas l'envoi", async () => {
+    await stopAll();
+    const r = await startLiveAudio(admin, { title: "Envoi", mode: "playlist" }, "https://egl.test");
+    await upTrack(r.id, 440, 40, "Actuel"); await upTrack(r.id, 660, 9, "Suivant");
+    const half = await upTrack(r.id, 523, 40, "Envoyé", { to: 2 });
+    await skipTrack(admin, r.id);
+    await pauseRadio(admin, r.id);
+    await upTrack(r.id, 523, 40, "Envoyé", { item: half.item, from: 2, to: 3 });
+    await resumeRadio(admin, r.id);
+    await upTrack(r.id, 523, 40, "Envoyé", { item: half.item, from: 1 });                            // y compris un segment déjà reçu : ignoré
+    const rows = (await owner.query("SELECT upload_idx, seq FROM live_audio_segments WHERE session_id=$1 AND item_id=$2 ORDER BY seq", [r.id, half.item])).rows;
+    expect(rows.map((x) => x.upload_idx)).toEqual([...Array(half.count).keys()]);                    // complet, dans l'ordre, sans doublon
+    await contiguous(r.id);
+    // Envoi annulé d'un morceau retiré : la suite est refusée proprement.
+    const cancelled = await upTrack(r.id, 587, 40, "Annulé", { to: 2 });
+    await removeQueuedTrack(admin, r.id, cancelled.item, true);
+    await expect(upTrack(r.id, 587, 40, "Annulé", { item: cancelled.item, from: 2 })).rejects.toMatchObject({ status: 409 });
+    await contiguous(r.id);
     await stopAll();
   });
 
@@ -433,13 +507,13 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     const b = await upTrack(r.id, 523, 9, "B"); const c = await upTrack(r.id, 587, 9, "C"); const d = await upTrack(r.id, 659, 9, "D");
     const titles = async () => (await currentLiveAudio(admin))!.queue!.map((x) => x.title);
     const bytesBefore = (await owner.query("SELECT count(*)::int AS n, sum(octet_length(data))::bigint AS b FROM live_audio_segments WHERE session_id=$1", [r.id])).rows[0];
-    await expect(reorderQueue(member, r.id, { order: [d.first, b.first, c.first] })).rejects.toMatchObject({ status: 403 });
-    await expect(reorderQueue(admin, r.id, { order: [d.first] })).rejects.toMatchObject({ status: 400 });
-    await expect(reorderQueue(admin, r.id, { order: [d.first, b.first] })).rejects.toMatchObject({ status: 409 });      // il manque C
-    await expect(reorderQueue(admin, r.id, { order: [d.first, b.first, b.first] })).rejects.toMatchObject({ status: 409 });
-    await expect(reorderQueue(admin, r.id, { order: [0, b.first, c.first] })).rejects.toMatchObject({ status: 409 });   // le morceau à l'antenne n'est pas déplaçable
-    expect(await reorderQueue(admin, r.id, { order: [b.first, c.first, d.first] })).toEqual({ moved: false });
-    expect(await reorderQueue(admin, r.id, { order: [d.first, b.first, c.first] })).toEqual({ moved: true });
+    await expect(reorderQueue(member, r.id, { order: [d.item, b.item, c.item] })).rejects.toMatchObject({ status: 403 });
+    await expect(reorderQueue(admin, r.id, { order: [d.item] })).rejects.toMatchObject({ status: 400 });
+    await expect(reorderQueue(admin, r.id, { order: [d.item, b.item] })).rejects.toMatchObject({ status: 409 });      // il manque C
+    await expect(reorderQueue(admin, r.id, { order: [d.item, b.item, b.item] })).rejects.toMatchObject({ status: 409 });
+    await expect(reorderQueue(admin, r.id, { order: [randomUUID(), b.item, c.item] })).rejects.toMatchObject({ status: 409 });   // le morceau à l'antenne n'est pas déplaçable
+    expect(await reorderQueue(admin, r.id, { order: [b.item, c.item, d.item] })).toEqual({ moved: false });
+    expect(await reorderQueue(admin, r.id, { order: [d.item, b.item, c.item] })).toEqual({ moved: true });
     expect(await titles()).toEqual(["Actuel", "D", "B", "C"]);
     await contiguous(r.id);
     const bytesAfter = (await owner.query("SELECT count(*)::int AS n, sum(octet_length(data))::bigint AS b FROM live_audio_segments WHERE session_id=$1", [r.id])).rows[0];
@@ -452,7 +526,7 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     // Réordonner de nouveau avec les numéros affichés, pendant une répétition : les copies à venir sont refaites dans le nouvel ordre.
     await setLoopMode(admin, r.id, { mode: "all" });
     const queued = (await currentLiveAudio(admin))!.queue!.filter((x) => x.state === "queued" && !x.copy);
-    expect(await reorderQueue(admin, r.id, { order: queued.map((x) => x.seq).reverse() })).toEqual({ moved: true });
+    expect(await reorderQueue(admin, r.id, { order: queued.map((x) => x.itemId).reverse() })).toEqual({ moved: true });
     expect((await currentLiveAudio(admin))!.queue!.filter((x) => x.state === "queued" && !x.copy).map((x) => x.title)).toEqual(queued.map((x) => x.title).reverse());
     await contiguous(r.id);
     await stopAll();

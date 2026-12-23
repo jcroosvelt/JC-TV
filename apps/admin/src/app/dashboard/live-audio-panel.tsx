@@ -1,9 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { splitMp3 } from "@/lib/mp3-frames";
-import { RadioPlayer } from "./radio-player";
+import { RadioPlayer, type QueueTrack } from "./radio-player";
 
-type QueueTrack = { seq: number; title: string; airAt: string; endsAt: string; state: "playing" | "queued" | "done"; copy?: boolean };
 type LoopMode = "off" | "one" | "all";
 type Live = { id: string; mediaId: string; mode: "live" | "playlist"; startedAt: string; lastSeq: number | null; endMs: number; lastSegmentAt: string | null; loopMode?: LoopMode; pausedAt?: string | null; now?: string; queue?: QueueTrack[] } | null;
 type Api = <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
@@ -76,9 +75,7 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
    * Renvoie false si un fichier n'est pas un MP3 exploitable (on retombe alors sur l'encodage en direct).
    */
   async function startPlaylist(): Promise<boolean> {
-    // État frais : avec la répétition, le serveur ajoute des copies à la file, le numéro du prochain segment change tout seul.
-    const fresh = await api<Live>("/api/admin/live-audio").catch(() => live);
-    const queued = fresh?.mode === "playlist" ? fresh : null;
+    const queued = live?.mode === "playlist" ? live : null;
     const split = [];
     for (const f of files) {
       if (f.size > 40_000_000) { setProblem(`« ${f.name} » dépasse 40 Mo.`); return true; }
@@ -95,31 +92,33 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
       catch (e) { setProblem(e instanceof Error ? e.message : "Démarrage impossible."); return true; }
     }
     cancelUpload.current = false;
-    let seq = queued ? (queued.lastSeq ?? -1) + 1 : 0, cum = queued?.endMs ?? 0, done = 0, trackFirst = -1;
+    let done = 0, current = "", sentTracks = 0;          // identifiant du morceau en cours d'envoi
     setUpload({ done: 0, total, name: split[0]?.name ?? "" });
     try {
-      for (const t of split) for (const [i, g] of t.sp.segments.entries()) {
+      for (const t of split) for (let i = 0, cum = 0; i < t.sp.segments.length; i++) {
+        const g = t.sp.segments[i]!;
         if (cancelUpload.current) throw new Error("annulé");
-        if (i === 0) trackFirst = seq;
+        if (i === 0) current = crypto.randomUUID();
         const before = cum; cum += (g.samples * 1000) / t.sp.sampleRate;
         const ms = Math.round(cum) - Math.round(before);                      // cumul arrondi : aucune dérive entre les morceaux
         const name = encodeURIComponent(t.name.replace(/\.[^.]+$/, "").slice(0, 200));
         let ok = false;
         for (let a = 0; a < 6 && !ok; a++) {
           try {
-            const r = await fetch(`/api/admin/live-audio/${id}/segment?seq=${seq}&ms=${ms}${i === 0 ? `&disc=1&title=${name}` : ""}`, { method: "POST", headers: { "content-type": "audio/mpeg" }, body: g.bytes as BodyInit });
+            const r = await fetch(`/api/admin/live-audio/${id}/segment?track=${current}&i=${i}&n=${t.sp.segments.length}&ms=${ms}${i === 0 ? `&title=${name}` : ""}`, { method: "POST", headers: { "content-type": "audio/mpeg" }, body: g.bytes as BodyInit });
             if (r.ok) ok = true;
             else if (r.status >= 400 && r.status < 500 && r.status !== 429) throw new Error((await r.json().catch(() => null))?.error ?? "Refusé par le serveur.");
             else throw new Error("temporaire");
           } catch (e) { if (e instanceof Error && e.message !== "temporaire" && !(e instanceof TypeError)) throw e; await new Promise((res) => setTimeout(res, 700 * 2 ** a)); }
         }
         if (!ok) throw new Error("Connexion perdue pendant l'envoi.");
-        seq++; done++; setUpload({ done, total, name: t.name });
+        done++; setUpload({ done, total, name: t.name });
+        if (i === t.sp.segments.length - 1) { sentTracks++; current = ""; }
       }
     } catch (e) {
       // Un morceau envoyé à moitié ne doit pas passer à l'antenne : on le retire (ou on arrête la radio si elle vient d'être créée et est vide).
-      if (!queued && trackFirst <= 0) await api(`/api/admin/live-audio/${id}/stop`, { method: "POST", body: "{}" }).catch(() => undefined);
-      else if (trackFirst >= 0) await api(`/api/admin/live-audio/${id}/track?seq=${trackFirst}`, { method: "DELETE" }).catch(() => undefined);
+      if (!queued && !sentTracks) await api(`/api/admin/live-audio/${id}/stop`, { method: "POST", body: "{}" }).catch(() => undefined);
+      else if (current) await api(`/api/admin/live-audio/${id}/track?item=${current}&abort=1`, { method: "DELETE" }).catch(() => undefined);
       if (!(e instanceof Error && e.message === "annulé")) setProblem(e instanceof Error ? e.message : "Envoi impossible.");
     }
     setFiles([]); setUpload(null); await refresh();
