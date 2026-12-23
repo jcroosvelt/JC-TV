@@ -311,7 +311,7 @@ export function LiveAudioPanel({ api, run }: { api: Api; run: (fn: () => Promise
       {!capturing && live?.mode === "playlist" && (
         <>
           <p className="alert" role="status"><strong>La radio est à l&apos;antenne.</strong> Les morceaux passent l&apos;un après l&apos;autre, en temps réel, même si vous fermez cette page. Quand il n&apos;y a plus rien à jouer, la radio s&apos;arrête seule et tout est effacé.</p>
-          <RadioPlayer live={live} api={api} run={run} refresh={refresh} onStop={() => void stop()} />
+          <RadioPlayer live={live} api={api} run={run} refresh={refresh} onStop={() => void stop()} busy={!!upload} />
           {!upload && (
             <>
               <label>Ajouter à la file (MP3, 10 morceaux au plus en attente)

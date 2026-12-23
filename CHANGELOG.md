@@ -2,6 +2,7 @@
 
 ## Lecteur de radio
 - Lecteur complet dans le tableau de bord (progression, pause/reprise, suivant, répétition, arrêt) ; migration 0025.
+- Curseur de position (avancer / reculer dans le morceau) et ordre de la file modifiable (↑ ↓, glisser-déposer) ; migration 0026.
 
 ## [Non publié]
 ### Corrigé

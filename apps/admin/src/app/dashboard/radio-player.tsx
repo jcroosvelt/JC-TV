@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
-export type QueueTrack = { seq: number; title: string; airAt: string; endsAt: string; state: "playing" | "queued" | "done"; copy?: boolean };
+export type QueueTrack = { seq: number; title: string; airAt: string; endsAt: string; state: "playing" | "queued" | "done"; copy?: boolean; totalMs?: number; timeline?: { a: number; p: number; d: number }[] };
 export type RadioState = { id: string; loopMode?: "off" | "one" | "all"; pausedAt?: string | null; now?: string; queue?: QueueTrack[] };
 type Api = <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
 
@@ -10,20 +10,43 @@ const NEXT_LOOP = { off: "all", all: "one", one: "off" } as const;
 const LOOP_LABEL = { off: "Répétition : non", all: "Répétition : toute la liste", one: "Répétition : le morceau à l'antenne" } as const;
 
 /** Lecteur de la radio : morceau à l'antenne, barre de progression, pause / suivant / répétition / arrêt, puis la file « À suivre ». */
-export function RadioPlayer({ live, api, run, refresh, onStop }: { live: RadioState; api: Api; run: (fn: () => Promise<unknown>, ok: string) => Promise<void>; refresh: () => Promise<void>; onStop: () => void }) {
+export function RadioPlayer({ live, api, run, refresh, onStop, busy }: { live: RadioState; api: Api; run: (fn: () => Promise<unknown>, ok: string) => Promise<void>; refresh: () => Promise<void>; onStop: () => void; busy: boolean }) {
   const [, tick] = useState(0);
   const [fetchedAt, setFetchedAt] = useState(() => Date.now());
   useEffect(() => { setFetchedAt(Date.now()); }, [live]);
   const paused = !!live.pausedAt;
+  const [drag, setDrag] = useState<number | null>(null);                                  // valeur du curseur pendant qu'on le déplace (ms)
+  const [asked, setAsked] = useState<{ ms: number; at: number } | null>(null);          // position demandée, affichée le temps que la radio la rejoigne
+  const [dragSeq, setDragSeq] = useState<number | null>(null);
+  const [overSeq, setOverSeq] = useState<number | null>(null);
   useEffect(() => { if (paused) return; const t = setInterval(() => tick((x) => x + 1), 500); return () => clearInterval(t); }, [paused]);
   // L'horloge de la radio est celle du serveur ; en pause elle est figée.
   const nowMs = live.now ? Date.parse(live.now) + (paused ? 0 : Date.now() - fetchedAt) : Date.now();
   const queue = (live.queue ?? []).filter((q) => q.state !== "done");
   const current = queue.find((q) => q.state === "playing") ?? null;
   const upcoming = queue.filter((q) => q !== current);
-  const total = current ? Date.parse(current.endsAt) - Date.parse(current.airAt) : 0;
-  const elapsed = current ? Math.min(total, Math.max(0, nowMs - Date.parse(current.airAt))) : 0;
+  const total = current?.totalMs ?? 0;
+  // Position réelle : la ligne du temps du morceau (elle suit les sauts avant / arrière à l'heure où ils passent à l'antenne).
+  const real = (() => {
+    const tl = current?.timeline; if (!tl?.length) return 0;
+    const row = [...tl].reverse().find((r) => r.a <= nowMs) ?? tl[0]!;
+    return Math.min(total, Math.max(0, row.p + Math.max(0, Math.min(row.d, nowMs - row.a))));
+  })();
+  const askedActive = asked && Date.now() - asked.at < 20_000 && Math.abs(real - asked.ms) > 12_000 ? asked.ms : null;
+  const elapsed = drag ?? askedActive ?? real;
   const loop = live.loopMode ?? "off";
+  // Morceaux d'origine déplaçables : en attente, et pas sur le point de passer à l'antenne (le serveur refuse en dessous de 10 s).
+  const movable = upcoming.filter((q) => !q.copy && Date.parse(q.airAt) - nowMs > 12_000).map((q) => q.seq);
+  const reorder = (from: number, to: number) => {
+    const o = [...movable]; const i = o.indexOf(from), j = o.indexOf(to);
+    if (i < 0 || j < 0 || i === j) return;
+    o.splice(i, 1); o.splice(j, 0, from);
+    void run(async () => { await api(`/api/admin/live-audio/${live.id}/reorder`, { method: "POST", body: JSON.stringify({ order: o }) }); await refresh(); }, "Ordre modifié.");
+  };
+  const commitSeek = (ms: number) => {
+    setDrag(null); setAsked({ ms, at: Date.now() });
+    void run(async () => { await api(`/api/admin/live-audio/${live.id}/seek`, { method: "POST", body: JSON.stringify({ positionMs: Math.round(ms) }) }); await refresh(); }, "Position modifiée.");
+  };
   const act = (path: string, ok: string, body: unknown = {}) => run(async () => { await api(`/api/admin/live-audio/${live.id}/${path}`, { method: "POST", body: JSON.stringify(body) }); await refresh(); }, ok);
 
   return (
@@ -38,9 +61,12 @@ export function RadioPlayer({ live, api, run, refresh, onStop }: { live: RadioSt
       </div>
       <div className="player-time">
         <span>{mmss(elapsed)}</span>
-        <div className="player-bar" role="progressbar" aria-label="Progression du morceau" aria-valuemin={0} aria-valuemax={Math.max(1, Math.round(total / 1000))} aria-valuenow={Math.round(elapsed / 1000)}>
-          <div style={{ width: total ? `${Math.min(100, (elapsed / total) * 100)}%` : "0%" }} />
-        </div>
+        <input type="range" className="player-seek" aria-label="Position dans le morceau" aria-valuetext={`${mmss(elapsed)} sur ${mmss(total)}`}
+          min={0} max={Math.max(1, Math.round(total / 1000))} step={1} value={Math.round(elapsed / 1000)} disabled={!current || total <= 0 || busy}
+          style={{ ["--p" as string]: `${total ? Math.min(100, (elapsed / total) * 100) : 0}%` }}
+          onChange={(e) => setDrag(Number(e.target.value) * 1000)}
+          onPointerUp={(e) => commitSeek(Number((e.target as HTMLInputElement).value) * 1000)}
+          onKeyUp={(e) => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key)) commitSeek(Number((e.target as HTMLInputElement).value) * 1000); }} />
         <span>{current ? `-${mmss(total - elapsed)}` : "0:00"}</span>
       </div>
       <div className="player-controls" role="group" aria-label="Commandes">
@@ -66,13 +92,28 @@ export function RadioPlayer({ live, api, run, refresh, onStop }: { live: RadioSt
       {paused && <p className="player-note">Les auditeurs finissent ce qu&apos;ils ont en réserve (quelques secondes), puis attendent la reprise.</p>}
       {upcoming.length > 0 && (
         <ol className="player-list" aria-label="À suivre">
-          {upcoming.map((q) => (
-            <li key={q.seq}>
-              <span className="player-li-title">{q.title}{q.copy ? " ↻" : ""}</span>
-              <span className="muted">{mmss(Date.parse(q.endsAt) - Date.parse(q.airAt))} · vers {new Date(q.airAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
-              <button type="button" className="btn btn-ghost btn-sm" aria-label={`Retirer ${q.title} de la file`} onClick={() => void run(async () => { await api(`/api/admin/live-audio/${live.id}/track?seq=${q.seq}`, { method: "DELETE" }); await refresh(); }, "Morceau retiré de la file.")}>Retirer</button>
-            </li>
-          ))}
+          {upcoming.map((q) => {
+            const mv = movable.indexOf(q.seq);
+            return (
+              <li key={q.seq} draggable={mv >= 0 && !busy} className={`${dragSeq === q.seq ? "dragging" : ""}${overSeq === q.seq && dragSeq !== q.seq ? " drop-target" : ""}`}
+                onDragStart={(e) => { if (mv < 0) return; setDragSeq(q.seq); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(q.seq)); }}
+                onDragOver={(e) => { if (dragSeq !== null && mv >= 0) { e.preventDefault(); setOverSeq(q.seq); } }}
+                onDragLeave={() => setOverSeq((o) => (o === q.seq ? null : o))}
+                onDrop={(e) => { e.preventDefault(); const from = dragSeq; setDragSeq(null); setOverSeq(null); if (from !== null && mv >= 0) reorder(from, q.seq); }}
+                onDragEnd={() => { setDragSeq(null); setOverSeq(null); }}>
+                {mv >= 0 ? <span className="player-grip" aria-hidden="true" title="Glisser pour changer l'ordre">⠿</span> : <span className="player-grip-off" aria-hidden="true" />}
+                <span className="player-li-title">{q.title}{q.copy ? " ↻" : ""}</span>
+                <span className="muted">{mmss(Date.parse(q.endsAt) - Date.parse(q.airAt))} · vers {new Date(q.airAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
+                {mv >= 0 && (
+                  <span className="player-move" role="group" aria-label={`Déplacer ${q.title}`}>
+                    <button type="button" className="btn btn-ghost btn-sm" aria-label={`Monter ${q.title}`} disabled={mv === 0 || busy} onClick={() => reorder(q.seq, movable[mv - 1]!)}>↑</button>
+                    <button type="button" className="btn btn-ghost btn-sm" aria-label={`Descendre ${q.title}`} disabled={mv === movable.length - 1 || busy} onClick={() => reorder(q.seq, movable[mv + 1]!)}>↓</button>
+                  </span>
+                )}
+                <button type="button" className="btn btn-ghost btn-sm" aria-label={`Retirer ${q.title} de la file`} onClick={() => void run(async () => { await api(`/api/admin/live-audio/${live.id}/track?seq=${q.seq}`, { method: "DELETE" }); await refresh(); }, "Morceau retiré de la file.")}>Retirer</button>
+              </li>
+            );
+          })}
         </ol>
       )}
     </section>

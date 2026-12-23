@@ -9,7 +9,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { splitMp3 } from "@/lib/mp3-frames";
-import { addSegment, currentLiveAudio, removeQueuedTrack, setLoopMode, skipTrack, pauseRadio, resumeRadio, id3Timestamp, KEEP_SEGMENTS, playlistFor, segmentFor, startLiveAudio, stopLiveAudio } from "@/lib/live-audio";
+import { addSegment, currentLiveAudio, removeQueuedTrack, setLoopMode, skipTrack, pauseRadio, resumeRadio, seekTrack, reorderQueue, id3Timestamp, KEEP_SEGMENTS, playlistFor, segmentFor, startLiveAudio, stopLiveAudio } from "@/lib/live-audio";
 
 const ADMIN_URL = process.env.TEST_ADMIN_URL ?? "postgres://postgres@localhost:5433/postgres";
 const DB = `jctv_lau_${process.pid}`;
@@ -367,6 +367,93 @@ describe("mode liste de lecture : fichiers de musique envoyés d'avance", () => 
     expect(after.pausedAt).toBeNull();
     const wait = new Date(after.queue![1]!.airAt).getTime() - Date.now();
     expect(wait).toBeGreaterThan(-2000); expect(wait).toBeLessThan(25_000);                          // « Court » passe à l'antenne après la fin de « Long », pas 5 minutes plus tôt
+    await contiguous(r.id);
+    await stopAll();
+  });
+
+  const tlOf = async () => { const q = (await currentLiveAudio(admin))!.queue!.find((x) => x.state === "playing")!; return q; };
+  it("curseur de position : avancer coupe le non-annoncé, reculer recopie les segments déjà lus ; la position et le total restent justes", async () => {
+    await stopAll();
+    const r = await startLiveAudio(admin, { title: "Curseur", mode: "playlist" }, "https://egl.test");
+    const k = (await owner.query("SELECT stream_key FROM live_audio_sessions WHERE id=$1", [r.id])).rows[0].stream_key as string;
+    await upTrack(r.id, 440, 100, "Long"); await upTrack(r.id, 660, 9, "Court");
+    await expect(seekTrack(member, r.id, { positionMs: 1000 })).rejects.toMatchObject({ status: 403 });
+    await expect(seekTrack(admin, r.id, { positionMs: -5 })).rejects.toMatchObject({ status: 400 });
+    await expect(seekTrack(admin, r.id, { positionMs: 1000, x: 1 })).rejects.toMatchObject({ status: 400 });
+    const t0 = await tlOf();
+    const total = t0.totalMs!;
+    expect(total).toBeGreaterThan(95_000);
+    expect(t0.timeline!.map((x) => x.p)).toEqual(t0.timeline!.map((x, i) => (i ? t0.timeline![i - 1]!.p + t0.timeline![i - 1]!.d : 0)));   // positions = cumul des durées
+    const announced = (await playlistFor(A, k))!.text;
+    const seg = (i: number) => t0.timeline![i]!;
+    // Avancer : on se place au milieu du segment n° 7.
+    const n0 = (await airTimes(r.id)).length;
+    const r1 = await seekTrack(admin, r.id, { positionMs: seg(7).p + 1000 });
+    expect(r1.mode).toBe("forward");
+    await contiguous(r.id);
+    const t1 = await tlOf();
+    expect(t1.totalMs).toBe(total);                                                                 // le morceau garde sa durée : seule la position saute
+    expect(t1.timeline!.some((x) => x.p === seg(7).p)).toBe(true);
+    expect(t1.timeline!.some((x) => x.p === seg(5).p)).toBe(false);                                 // les segments sautés ont disparu
+    expect((await airTimes(r.id)).length).toBeLessThan(n0);
+    for (const m of announced.matchAll(/(\d+)\.mp3/g)) expect((await airTimes(r.id)).some((x) => x.seq === Number(m[1]))).toBe(true);   // rien d'annoncé n'a disparu
+    // Reculer : retour au segment n° 1 (déjà lu) : ses segments sont recopiés à la place du non-annoncé.
+    const len1 = t1.timeline!.length;
+    const r2 = await seekTrack(admin, r.id, { positionMs: seg(1).p + 500 });
+    expect(r2.mode).toBe("rewrite");
+    await contiguous(r.id);
+    const t2 = await tlOf();
+    expect(t2.totalMs).toBe(total);
+    const ps = t2.timeline!.map((x) => x.p);
+    expect(ps.filter((x) => x === seg(1).p).length).toBe(2);                                         // le segment n° 1 passe deux fois (déjà annoncé, puis recopié)
+    expect(ps.at(-1)).toBe(t0.timeline!.at(-1)!.p);                                                  // et le morceau va toujours jusqu'à sa fin
+    expect(t2.timeline!.length).toBeGreaterThan(len1);
+    expect((await owner.query("SELECT count(*)::int AS n FROM live_audio_segments WHERE session_id=$1 AND splice", [r.id])).rows[0].n).toBeGreaterThan(0);
+    expect((await currentLiveAudio(admin))!.queue!.map((x) => x.title)).toEqual(["Long", "Court"]);  // les recopies ne créent pas de faux morceau
+    // Passage coupé en avançant : se placer dedans = plus proche passage disponible après.
+    const gapPos = seg(5).p + 500;
+    const r3 = await seekTrack(admin, r.id, { positionMs: gapPos });
+    expect(r3.seeked).toBe(true);
+    await contiguous(r.id);
+    // Tout au bout : comme « suivant ».
+    const r4 = await seekTrack(admin, r.id, { positionMs: total + 5000 });
+    expect(r4.mode).toBe("end");
+    await contiguous(r.id);
+    expect((await playlistFor(A, k))!.text.startsWith("#EXTM3U")).toBe(true);
+    // Pendant une répétition, le premier passage d'un original ne se déplace pas.
+    await setLoopMode(admin, r.id, { mode: "all" });
+    await expect(seekTrack(admin, r.id, { positionMs: 1000 })).rejects.toMatchObject({ status: 409 });
+    await stopAll();
+  });
+
+  it("ordre de la file : on réordonne les morceaux en attente ; le reste ne bouge pas, rien n'est perdu, tout reste sans trou", async () => {
+    await stopAll();
+    const r = await startLiveAudio(admin, { title: "Ordre", mode: "playlist" }, "https://egl.test");
+    await upTrack(r.id, 440, 40, "Actuel");
+    const b = await upTrack(r.id, 523, 9, "B"); const c = await upTrack(r.id, 587, 9, "C"); const d = await upTrack(r.id, 659, 9, "D");
+    const titles = async () => (await currentLiveAudio(admin))!.queue!.map((x) => x.title);
+    const bytesBefore = (await owner.query("SELECT count(*)::int AS n, sum(octet_length(data))::bigint AS b FROM live_audio_segments WHERE session_id=$1", [r.id])).rows[0];
+    await expect(reorderQueue(member, r.id, { order: [d.first, b.first, c.first] })).rejects.toMatchObject({ status: 403 });
+    await expect(reorderQueue(admin, r.id, { order: [d.first] })).rejects.toMatchObject({ status: 400 });
+    await expect(reorderQueue(admin, r.id, { order: [d.first, b.first] })).rejects.toMatchObject({ status: 409 });      // il manque C
+    await expect(reorderQueue(admin, r.id, { order: [d.first, b.first, b.first] })).rejects.toMatchObject({ status: 409 });
+    await expect(reorderQueue(admin, r.id, { order: [0, b.first, c.first] })).rejects.toMatchObject({ status: 409 });   // le morceau à l'antenne n'est pas déplaçable
+    expect(await reorderQueue(admin, r.id, { order: [b.first, c.first, d.first] })).toEqual({ moved: false });
+    expect(await reorderQueue(admin, r.id, { order: [d.first, b.first, c.first] })).toEqual({ moved: true });
+    expect(await titles()).toEqual(["Actuel", "D", "B", "C"]);
+    await contiguous(r.id);
+    const bytesAfter = (await owner.query("SELECT count(*)::int AS n, sum(octet_length(data))::bigint AS b FROM live_audio_segments WHERE session_id=$1", [r.id])).rows[0];
+    expect(bytesAfter).toEqual(bytesBefore);                                                                              // aucun segment perdu ni ajouté
+    const q = (await currentLiveAudio(admin))!.queue!;
+    expect(q[0]!.state).toBe("playing");
+    // Le son suit bien son titre : le premier segment de « D » est celui de la tonalité de D (taille identique à celle d'origine).
+    const dFirst = (await owner.query("SELECT octet_length(data) AS n FROM live_audio_segments WHERE session_id=$1 AND seq=$2", [r.id, q[1]!.seq])).rows[0].n;
+    expect(Number(dFirst)).toBeGreaterThan(1000);
+    // Réordonner de nouveau avec les numéros affichés, pendant une répétition : les copies à venir sont refaites dans le nouvel ordre.
+    await setLoopMode(admin, r.id, { mode: "all" });
+    const queued = (await currentLiveAudio(admin))!.queue!.filter((x) => x.state === "queued" && !x.copy);
+    expect(await reorderQueue(admin, r.id, { order: queued.map((x) => x.seq).reverse() })).toEqual({ moved: true });
+    expect((await currentLiveAudio(admin))!.queue!.filter((x) => x.state === "queued" && !x.copy).map((x) => x.title)).toEqual(queued.map((x) => x.title).reverse());
     await contiguous(r.id);
     await stopAll();
   });
