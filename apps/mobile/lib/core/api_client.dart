@@ -44,6 +44,16 @@ class ApiClient {
     return body;
   }
 
+  /// Tableau de bord dans l'app : le serveur transforme le jeton en cookie pour la vue web (voir /api/auth/app-session).
+  Uri get dashboardEntry => _uri('/api/auth/app-session');
+  Map<String, String> get authHeaders => {if (token != null) 'authorization': 'Bearer $token'};
+  Future<void> openWebSession() async => await _send(() => _http.post(dashboardEntry, headers: authHeaders));
+  Future<List<int>> download(Uri url) async {
+    final r = await _http.get(url, headers: authHeaders).timeout(const Duration(seconds: 30));
+    if (r.statusCode >= 400) throw ApiException('error', status: r.statusCode);
+    return r.bodyBytes;
+  }
+
   Future<Map<String, dynamic>> getConfig() async =>
       (await _send(() => _http.get(_uri('/api/config'), headers: _headers))) as Map<String, dynamic>;
 

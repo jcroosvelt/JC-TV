@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../ui/offline_notice.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
+import '../staff/dashboard_page.dart';
 import '../../ui/palette.dart';
 import '../../ui/user_avatar.dart';
 import '../bible/bible_page.dart';
@@ -89,6 +90,7 @@ class _HomePageState extends State<HomePage> {
     void soon() => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('comingSoon'))));
     VoidCallback go(String module, Widget Function() page) => m.contains(module) ? () => open(page()) : soon;
     final tiles = <(String, IconData, VoidCallback)>[
+      if (isStaff(s.me)) (t('mgmt'), Icons.dashboard_customize_rounded, () => openDashboard(context)),
       (t('bible'), Icons.menu_book_rounded, go('bible', () => const BiblePage())),
       (t('prayer'), Icons.volunteer_activism_rounded, go('prayer', () => const PrayerPage())),
       (t('donate'), Icons.volunteer_activism_outlined, go('donations', () => const DonatePage())),

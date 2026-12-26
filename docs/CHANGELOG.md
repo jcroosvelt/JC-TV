@@ -30,3 +30,6 @@ Encodeur continu, découpe aux trames (6,000 s exact), annonce du direct après 
 
 ## Audio : musique envoyée d'avance (liste de lecture)
 Fichiers MP3 découpés aux trames et envoyés avant diffusion, publiés d'un bloc (HLS VOD), expiration et effacement automatiques. Migration 0020, route `POST /api/admin/live-audio/{id}/ready`, `lib/mp3-frames.ts`. Tests ajoutés.
+
+## Lot 23 : la gestion de l'église dans l'application
+L'équipe (tout rôle sauf « fidèle ») trouve « Gestion » dans l'accès rapide et dans le profil : le tableau de bord complet s'ouvre dans l'app, sans nouvelle connexion (route `api/auth/app-session`). Android : envoi de fichiers, micro pour le direct radio, dialogues de confirmation, export CSV « Enregistrer sous ». Liens externes ouverts hors de l'app. Voir ADR-027.

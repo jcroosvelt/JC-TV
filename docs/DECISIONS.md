@@ -171,3 +171,7 @@
 **Choix technique :** pas de plugin Gradle google-services : le script de fabrication injecte les quatre valeurs publiques en ressources. Une APK sans configuration se fabrique comme avant, sans l'interrupteur. Le serveur envoie au jeton d'enregistrement (`getToken`, marqué obsolète par le plugin mais toujours pris en charge).
 **Non vérifié :** envoi réel et réception sur un appareil.
 
+
+## ADR-027 — Gestion dans l'application : vue web du tableau de bord
+Plutôt que réécrire chaque rubrique en Flutter (deux interfaces à maintenir, donc des écarts), l'app affiche le tableau de bord existant : une vue web sur Android, la même fenêtre dans l'application installée (web). Le jeton de l'app est échangé contre un cookie HttpOnly par `api/auth/app-session`, qui n'accepte que l'en-tête `Authorization` (un autre site ne peut pas l'ajouter à une navigation). La session est celle de l'app, donc le bouton « Quitter » est masqué dans ce mode. La vue ne navigue que sur le serveur de l'église. Les droits restent vérifiés par le serveur à chaque requête.
+Limites : nécessite le réseau ; un direct radio lancé depuis le téléphone exige de garder l'écran de gestion ouvert et allumé ; non testé sur un vrai téléphone à ce jour.

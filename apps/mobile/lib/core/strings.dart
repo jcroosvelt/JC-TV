@@ -6,6 +6,7 @@ class Strings {
 
   static const _t = <String, Map<String, String>>{
     'fr': {
+      'mgmt': 'Gestion', 'mgmt_title': 'Gérer l\'église', 'mgmt_sub': 'Annonces, direct, radio, membres, boutique…', 'mgmt_open': 'Ouvrir la gestion', 'mgmt_error': 'Impossible d\'ouvrir la gestion. Vérifiez la connexion.', 'mgmt_saved': 'Fichier enregistré.',
       'readings': 'Lectures', 'readAll': 'Lire les lectures', 'tileIntentions': 'Demande de prière', 'tilePastoral': 'Pastorale', 'tileDonate': 'Dons',
       'radioListen': 'Écouter la radio', 'radioPause': 'Mettre en pause', 'radioStop': 'Arrêter la radio',
       'radioLoading': 'Connexion au flux…', 'radioReconnecting': 'Reconnexion au direct…', 'radioPlaying': 'En lecture', 'radioPaused': 'En pause',
@@ -99,6 +100,7 @@ class Strings {
       'signedInAs': 'Connecté :', 'required': 'Champ obligatoire',
     },
     'en': {
+      'mgmt': 'Management', 'mgmt_title': 'Manage the church', 'mgmt_sub': 'Announcements, live, radio, members, shop…', 'mgmt_open': 'Open management', 'mgmt_error': 'Could not open management. Check your connection.', 'mgmt_saved': 'File saved.',
       'bible': 'Bible', 'oldTestament': 'Old Testament', 'newTestament': 'New Testament', 'searchBible': 'Search the Bible', 'noResults': 'No results.', 'bibleUnavailable': 'The Bible is not available in this version of the app.', 'licenseLabel': 'License', 'previousChapter': 'Previous chapter', 'nextChapter': 'Next chapter',
       'readingOfDay': 'Reading of the day', 'prayerOfDay': 'Prayer of the day', 'meditation': 'Meditation', 'commentary': 'Commentary', 'by': 'by', 'translationLabel': 'Translation', 'sourceLabel': 'Source', 'noReading': 'No reading for this day.', 'noPrayer': 'No prayer for this day.', 'previousDay': 'Previous day', 'nextDay': 'Next day', 'today': 'Today',
       'home': 'Home', 'live': 'Live', 'prayer': 'Prayer', 'activities': 'Activities', 'profile': 'Profile',
@@ -124,6 +126,7 @@ class Strings {
       'signedInAs': 'Signed in:', 'required': 'Required field',
     },
     'ht': {
+      'mgmt': 'Jesyon', 'mgmt_title': 'Jere legliz la', 'mgmt_sub': 'Anons, dirèk, radyo, manm, boutik…', 'mgmt_open': 'Louvri jesyon an', 'mgmt_error': 'Nou pa ka louvri jesyon an. Verifye koneksyon an.', 'mgmt_saved': 'Fichye a anrejistre.',
       'bible': 'Bib la', 'oldTestament': 'Ansyen Testaman', 'newTestament': 'Nouvo Testaman', 'searchBible': 'Chèche nan Bib la', 'noResults': 'Pa gen rezilta.', 'bibleUnavailable': 'Bib la pa disponib nan vèsyon aplikasyon sa a.', 'licenseLabel': 'Lisans', 'previousChapter': 'Chapit anvan', 'nextChapter': 'Chapit apre',
       'readingOfDay': 'Lekti jou a', 'prayerOfDay': 'Lapriyè jou a', 'meditation': 'Meditasyon', 'commentary': 'Kòmantè', 'by': 'pa', 'translationLabel': 'Tradiksyon', 'sourceLabel': 'Sous', 'noReading': 'Pa gen lekti pou jou sa a.', 'noPrayer': 'Pa gen lapriyè pou jou sa a.', 'previousDay': 'Jou anvan', 'nextDay': 'Jou apre', 'today': 'Jodi a',
       'home': 'Akèy', 'live': 'An dirèk', 'prayer': 'Lapriyè', 'activities': 'Aktivite', 'profile': 'Pwofil',

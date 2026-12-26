@@ -6,6 +6,7 @@ import '../shop/shop_pages.dart';
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
+import '../staff/dashboard_page.dart';
 import '../../ui/user_avatar.dart';
 import 'web_notifications.dart';
 import '../../core/push_port.dart';
@@ -642,6 +643,12 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
       ]),
+      if (isStaff(s.me))
+        section(t('mgmt_title'), [
+          Text(t('mgmt_sub'), style: th.bodyMedium),
+          const SizedBox(height: 12),
+          FilledButton.icon(onPressed: () => openDashboard(context), icon: const Icon(Icons.dashboard_customize_rounded), label: Text(t('mgmt_open'))),
+        ]),
       if (kIsWeb || AndroidPushPort.available) section(t('wn_title'), const [WebNotificationsTile()]),
       section(t('changePassword'), [
         TextField(controller: _cur, obscureText: true, decoration: deco(t('currentPassword'), icon: Icons.lock_outline)),

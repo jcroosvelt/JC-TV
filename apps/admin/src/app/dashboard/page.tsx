@@ -62,6 +62,9 @@ export default function Dashboard() {
   const [regs, setRegs] = useState<{ id: string; list: { displayName: string; email: string }[] } | null>(null);
   const [week, setWeek] = useState<{ date: string; reference: string; source: string; status: string; context: { line: string; title: string } | null }[]>([]); const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); 
   const can = (p: string) => !!me?.permissions.includes(p);
+  // Ouvert depuis l'application (?app=1) : on ne « quitte » pas, ce qui fermerait aussi la session de l'app.
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => { setInApp(new URLSearchParams(location.search).get("app") === "1"); }, []);
 
   const load = useCallback(async () => {
     try {
@@ -124,7 +127,9 @@ export default function Dashboard() {
         <header className="top">
           <img className="logo" src="/logo.jpg" alt="" width={44} height={44} /><div style={{ flex: 1 }}><strong>{cfg.name}</strong><br /><small className="muted">Espace d'administration</small></div>
           <span className="avatar">{me.user.displayName.trim().charAt(0).toUpperCase()}</span><div><strong>{me.user.displayName}</strong><br /><small className="muted">{ROLE[me.role] ?? me.role}</small></div>
-          <button className="btn btn-ghost btn-sm" onClick={async () => { await api("/api/auth/logout", { method: "POST", body: "{}" }); location.href = "/login"; }}>Quitter</button>
+          {inApp
+            ? <a className="btn btn-ghost btn-sm" href="/app/">Retour à l'app</a>
+            : <button className="btn btn-ghost btn-sm" onClick={async () => { await api("/api/auth/logout", { method: "POST", body: "{}" }); location.href = "/login"; }}>Quitter</button>}
         </header>
         {err && <div role="alert" className="alert alert-err">{err}</div>}
         {msg && <div role="status" className="alert alert-ok">{msg}</div>}
