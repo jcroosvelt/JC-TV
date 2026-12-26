@@ -4,7 +4,7 @@ import { AuthError, requirePermission, type SessionInfo } from "./auth";
 import { videoProviderFromEnv, VideoProviderError, type LiveInput, type VideoProvider } from "./video-providers";
 
 /**
- * Direct vidéo « professionnel » : OBS, régie vidéo (ATEM, vMix…) ou encodeur envoient RTMPS/SRT à un fournisseur (Cloudflare Stream) ;
+ * Direct vidéo « professionnel » : OBS, régie vidéo (ATEM, vMix…) ou encodeur envoient RTMPS/SRT à un fournisseur (Mux) ;
  * les fidèles regardent en HLS dans l'app. Tant qu'aucun fournisseur n'est configuré, tout reste désactivé avec un message clair.
  * La clé d'émission est un SECRET : jamais stockée, jamais journalisée, relue chez le fournisseur et réservée à `media.write`.
  */

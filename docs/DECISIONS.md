@@ -178,3 +178,6 @@ Limites : nécessite le réseau ; un direct radio lancé depuis le téléphone e
 
 ## ADR-028 — Direct depuis le téléphone : RTMPS natif, pas WebRTC
 Un direct envoyé en WebRTC (WHIP) à Cloudflare Stream ne peut être ni lu en HLS ni enregistré. L'application Android émet donc en RTMPS (bibliothèque `apivideo_live_stream`, StreamPack) : le lecteur HLS existant et les enregistrements fonctionnent. Le format suit l'orientation du téléphone, verrouillée pendant la diffusion. La clé d'émission reste en mémoire. Limites : Android seulement (pas l'iPhone en version web) ; l'application doit rester au premier plan ; bibliothèque non mise à jour depuis 2024.
+
+## ADR-029 — Fournisseur vidéo : Mux remplace Cloudflare Stream
+Décision du propriétaire (2026-12-26). Remplace ADR-007 et le choix de fournisseur d'ADR-019 et ADR-028 (l'envoi RTMPS natif reste). Variables `MUX_TOKEN_ID` / `MUX_TOKEN_SECRET`. Qualité « plus » (Mux refuse « basic » en direct), latence « standard », reprise 60 s. La suppression des enregistrements après 30 jours est faite par notre tâche quotidienne. SRT n'est pas proposé.

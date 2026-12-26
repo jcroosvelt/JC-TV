@@ -9,6 +9,7 @@ import { purgeDeliveries, runDueCampaigns } from "./notifications";
 import { expirePendingOnline } from "./online-payments";
 import { syncAelfReadings } from "./aelf";
 import { remindTomorrowEvents } from "./auto-notify";
+import { getVideoProvider } from "./live-inputs";
 
 /** Authentifie l'appel planifié : `Authorization: Bearer <CRON_SECRET>` (Vercel Cron l'envoie lui-même quand CRON_SECRET est défini). */
 export function assertCronAuth(req: Request) {
@@ -18,6 +19,9 @@ export function assertCronAuth(req: Request) {
   const want = Buffer.from(`Bearer ${secret}`);
   if (got.length !== want.length || !timingSafeEqual(got, want)) throw new AuthError(401, "Non autorisé.");
 }
+
+/** Durée de conservation des enregistrements de directs chez le fournisseur vidéo (annoncée dans la confidentialité). */
+const RECORDING_DAYS = 30;
 
 /** Tâches périodiques de l'église : envoi des campagnes programmées + rétention des données. Idempotent. */
 export async function runJobs(churchId: string) {
@@ -30,6 +34,7 @@ export async function runJobs(churchId: string) {
     onlinePaymentsExpired: await expirePendingOnline(churchId),
     aelfReadings: await syncAelfReadings(churchId),
     youtubeLivesEnded: await refreshYoutubeLives(churchId).catch(() => 0),
+    videoRecordingsPurged: await getVideoProvider().purgeRecordings(new Date(Date.now() - RECORDING_DAYS * 86400_000)).catch(() => 0),
     liveAudioPurged: await withChurch(churchId, (tx) => purgeEndedAudio(tx)),
   };
 }

@@ -36,3 +36,6 @@ L'équipe (tout rôle sauf « fidèle ») trouve « Gestion » dans l'accès rap
 
 ## Lot 24 : direct vidéo depuis le téléphone
 Application Android, équipe `media.write` : Profil ou Gestion → « Diffuser en direct (vidéo) » ; format paysage 16:9 ou portrait 9:16, 720p. Envoi RTMPS vers Cloudflare Stream, fidèles prévenus une fois la connexion établie, lecture dans l'app. Enregistrements supprimés après 30 jours. Voir ADR-028 et VIDEO.md.
+
+## Direct vidéo : passage à Mux
+Cloudflare Stream est retiré. Mêmes écrans (téléphone, OBS et régie) avec Mux ; directs d'essai gratuits possibles (`MUX_TEST_MODE=1`) ; le lecteur de l'app réessaie tant que le direct démarre.

@@ -3,11 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 
 type Api = <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
 type Input = { id: string; mediaId: string; title: string; status: string; liveStatus: string; playbackUrl: string; provider: string };
-type Ingest = { rtmpsUrl: string; streamKey: string; srtUrl?: string; srtStreamId?: string; srtPassphrase?: string; whipUrl: string };
+type Ingest = { rtmpsUrl: string; streamKey: string; srtUrl?: string; srtStreamId?: string; srtPassphrase?: string };
 type State = { configured: boolean; provider: string; inputs: Input[] };
 
 /**
- * Direct vidéo professionnel : OBS, régie vidéo (ATEM, vMix…), encodeur. Nécessite un fournisseur (Cloudflare Stream) configuré
+ * Direct vidéo professionnel : OBS, régie vidéo (ATEM, vMix…), encodeur. Nécessite un fournisseur (Mux) configuré
  * dans les variables Vercel ; sinon ce bloc explique l'état et la solution gratuite (YouTube Live + lien).
  * La clé d'émission est un secret : relue à la demande, affichée masquée, jamais conservée par notre serveur.
  */
@@ -28,7 +28,7 @@ export function LiveVideoPanel({ api, run }: { api: Api; run: (fn: () => Promise
     <section className="card" aria-label="Direct vidéo OBS et régie">
       <h2>Direct vidéo : OBS et régie vidéo</h2>
       {!st.configured ? <>
-        <p className="muted">Non activé : aucun fournisseur de diffusion n'est configuré pour cette église (Cloudflare Stream, payant ; voir docs/VIDEO.md).</p>
+        <p className="muted">Non activé : aucun fournisseur de diffusion n'est configuré pour cette église (Mux, payant ; voir docs/VIDEO.md).</p>
         <p><strong>En attendant, solution gratuite :</strong> OBS ou la régie envoie vers YouTube Live, puis créez un média « Direct » avec le lien YouTube dans « Nouveau média » ci-dessous.</p>
       </> : <>
         <p className="muted">Fournisseur : {st.provider}. Créez une entrée, puis collez l'adresse et la clé dans OBS (Paramètres → Diffusion → Service « Personnalisé ») ou dans votre régie.</p>

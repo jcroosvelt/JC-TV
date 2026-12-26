@@ -16,7 +16,7 @@ const _device = MethodChannel('jctv/save');
 /// Format de l'image envoyée : la caméra suit l'orientation du téléphone, qu'on verrouille pendant toute la diffusion.
 enum BroadcastFormat { landscape, portrait }
 
-/// Direct vidéo depuis le téléphone : caméra → RTMPS (Cloudflare Stream) → les fidèles regardent dans l'app.
+/// Direct vidéo depuis le téléphone : caméra → RTMPS (Mux) → les fidèles regardent dans l'app.
 class BroadcastPage extends StatefulWidget {
   const BroadcastPage({super.key});
   @override

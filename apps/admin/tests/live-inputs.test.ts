@@ -59,7 +59,7 @@ const find = (e: unknown) => JSON.stringify(e);
 
 afterAll(async () => { setVideoProvider(null); await appPool.end(); await owner.end(); const a = new pg.Client({ connectionString: ADMIN_URL }); await a.connect(); await a.query(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`); await a.end(); });
 
-describe("entrées de direct (OBS / régie / Cloudflare Stream)", () => {
+describe("entrées de direct (OBS / régie / Mux)", () => {
   it("sans fournisseur configuré : désactivé avec un message clair", async () => {
     setVideoProvider(noVideoProvider);
     expect(videoStatus(media)).toEqual({ configured: false, provider: "none" });

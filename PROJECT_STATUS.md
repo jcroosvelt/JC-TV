@@ -79,4 +79,4 @@
 Fait et vérifié (tests, version web, compilation Android). À vérifier sur un téléphone : envoi de fichiers, micro, export CSV. Nouvel APK à fabriquer sur accord.
 
 ## Lot 24 — Direct vidéo depuis le téléphone
-Code, tests et compilation Android faits. Non testé en réel : attend le compte Cloudflare Stream, les variables Vercel et un nouvel APK (sur accord).
+Code, tests et compilation Android faits. Fournisseur remplacé par Mux (ADR-029). Non testé en réel : attend le compte Mux et les variables Vercel.

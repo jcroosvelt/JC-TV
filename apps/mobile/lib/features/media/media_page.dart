@@ -395,25 +395,41 @@ class _NativeSurface extends StatefulWidget {
 }
 
 class _NativeSurfaceState extends State<_NativeSurface> {
-  late final VideoPlayerController _c;
+  late VideoPlayerController _c;
   bool _failed = false;
+  Timer? _retry;
+  // Un direct annoncé à l'instant n'a pas toujours encore son flux : on réessaie pendant une minute.
+  int _attempts = 12;
 
   @override
   void initState() {
     super.initState();
-    _c = VideoPlayerController.networkUrl(Uri.parse(widget.item['playbackUrl'] as String));
-    _c.initialize().then((_) {
+    _open();
+  }
+
+  void _open() {
+    final c = _c = VideoPlayerController.networkUrl(Uri.parse(widget.item['playbackUrl'] as String));
+    c.initialize().then((_) {
       if (mounted) {
         setState(() {});
-        _c.play();
+        c.play();
       }
     }).catchError((Object _) {
-      if (mounted) setState(() => _failed = true);
+      if (!mounted) return;
+      if (widget.item['liveStatus'] == 'live' && _attempts-- > 0) {
+        _retry = Timer(const Duration(seconds: 5), () {
+          c.dispose();
+          setState(_open);
+        });
+      } else {
+        setState(() => _failed = true);
+      }
     });
   }
 
   @override
   void dispose() {
+    _retry?.cancel();
     _c.dispose();
     super.dispose();
   }
