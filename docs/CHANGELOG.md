@@ -33,3 +33,6 @@ Fichiers MP3 découpés aux trames et envoyés avant diffusion, publiés d'un bl
 
 ## Lot 23 : la gestion de l'église dans l'application
 L'équipe (tout rôle sauf « fidèle ») trouve « Gestion » dans l'accès rapide et dans le profil : le tableau de bord complet s'ouvre dans l'app, sans nouvelle connexion (route `api/auth/app-session`). Android : envoi de fichiers, micro pour le direct radio, dialogues de confirmation, export CSV « Enregistrer sous ». Liens externes ouverts hors de l'app. Voir ADR-027.
+
+## Lot 24 : direct vidéo depuis le téléphone
+Application Android, équipe `media.write` : Profil ou Gestion → « Diffuser en direct (vidéo) » ; format paysage 16:9 ou portrait 9:16, 720p. Envoi RTMPS vers Cloudflare Stream, fidèles prévenus une fois la connexion établie, lecture dans l'app. Enregistrements supprimés après 30 jours. Voir ADR-028 et VIDEO.md.

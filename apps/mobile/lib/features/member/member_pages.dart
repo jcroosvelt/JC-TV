@@ -648,6 +648,10 @@ class _ProfilePageState extends State<ProfilePage> {
           Text(t('mgmt_sub'), style: th.bodyMedium),
           const SizedBox(height: 12),
           FilledButton.icon(onPressed: () => openDashboard(context), icon: const Icon(Icons.dashboard_customize_rounded), label: Text(t('mgmt_open'))),
+          if (canBroadcast(s.me)) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(onPressed: () => openBroadcast(context), icon: const Icon(Icons.videocam), label: Text(t('bc_button'))),
+          ],
         ]),
       if (kIsWeb || AndroidPushPort.available) section(t('wn_title'), const [WebNotificationsTile()]),
       section(t('changePassword'), [

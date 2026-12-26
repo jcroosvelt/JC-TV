@@ -425,7 +425,13 @@ class _NativeSurfaceState extends State<_NativeSurface> {
     if (!_c.value.isInitialized) return const AspectRatio(aspectRatio: 16 / 9, child: Center(child: CircularProgressIndicator()));
     final audio = widget.item['mediaType'] == 'audio';
     return Column(children: [
-      if (audio) const Icon(Icons.headphones_outlined, size: 72) else AspectRatio(aspectRatio: _c.value.aspectRatio, child: VideoPlayer(_c)),
+      if (audio)
+        const Icon(Icons.headphones_outlined, size: 72)
+      else
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .7),
+          child: AspectRatio(aspectRatio: _c.value.aspectRatio, child: VideoPlayer(_c)),
+        ),
       VideoProgressIndicator(_c, allowScrubbing: true),
       ValueListenableBuilder<VideoPlayerValue>(
         valueListenable: _c,

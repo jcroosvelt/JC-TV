@@ -10,12 +10,18 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
+import 'broadcast_page.dart';
 
 /// Vrai pour les membres de l'équipe (tout rôle autre que « fidèle »). Le serveur reste seul juge des droits de chaque action.
 bool isStaff(Map<String, dynamic>? me) {
   final role = me?['role'];
   return role is String && role != 'member';
 }
+
+/// Le direct vidéo natif : Android seulement, réservé aux personnes autorisées à gérer les médias.
+bool canBroadcast(Map<String, dynamic>? me) => !kIsWeb && ((me?['permissions'] as List?)?.contains('media.write') ?? false);
+
+void openBroadcast(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BroadcastPage()));
 
 /// Ouvre la gestion de l'église : vue web intégrée sur Android ; dans l'application installée (web), même fenêtre.
 Future<void> openDashboard(BuildContext context) async {
@@ -171,6 +177,8 @@ class _DashboardPageState extends State<DashboardPage> {
           title: Text(t('mgmt')),
           leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop()),
           actions: [
+            if (canBroadcast(context.watch<AppState>().me))
+              IconButton(icon: const Icon(Icons.videocam), tooltip: t('bc_button'), onPressed: () => openBroadcast(context)),
             IconButton(
               icon: const Icon(Icons.refresh),
               tooltip: t('retry'),

@@ -99,7 +99,7 @@ export class CloudflareStreamProvider implements VideoProvider {
       ...(r.srt ? { srtUrl: r.srt.url, srtStreamId: r.srt.streamId, srtPassphrase: r.srt.passphrase } : {}) };
   }
   async createLiveInput(o: { title: string }) {
-    return this.liveInput(await this.call<CfLiveInput>("/live_inputs", "POST", { meta: { name: o.title.slice(0, 120) }, recording: { mode: "automatic" } }));
+    return this.liveInput(await this.call<CfLiveInput>("/live_inputs", "POST", { meta: { name: o.title.slice(0, 120) }, recording: { mode: "automatic" }, deleteRecordingAfterDays: 30 }));
   }
   async getLiveInput(uid: string) { return this.liveInput(await this.call<CfLiveInput>(`/live_inputs/${encodeURIComponent(uid)}`)); }
   async deleteLiveInput(uid: string) { await this.call(`/live_inputs/${encodeURIComponent(uid)}`, "DELETE"); }

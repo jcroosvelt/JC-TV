@@ -3,6 +3,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Gestion depuis l'app : micro pour le direct radio (demandé seulement au moment de l'utiliser). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Direct vidéo depuis le téléphone (équipe seulement, demandé au moment de filmer). -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>

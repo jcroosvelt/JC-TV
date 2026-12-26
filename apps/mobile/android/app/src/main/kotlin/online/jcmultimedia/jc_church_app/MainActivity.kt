@@ -2,6 +2,7 @@ package online.jcmultimedia.jc_church_app
 
 import android.app.Activity
 import android.content.Intent
+import android.view.WindowManager
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -15,6 +16,12 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         // « Enregistrer sous » (export CSV de la gestion) : le membre choisit l'emplacement, aucune permission de stockage.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jctv/save").setMethodCallHandler { call, result ->
+            // Écran toujours allumé pendant un direct vidéo.
+            if (call.method == "keepScreenOn") {
+                if (call.argument<Boolean>("on") == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                return@setMethodCallHandler result.success(null)
+            }
             val bytes = call.argument<ByteArray>("bytes")
             val name = call.argument<String>("name")
             if (call.method != "save" || bytes == null || name == null) return@setMethodCallHandler result.notImplemented()
