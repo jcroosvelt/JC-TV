@@ -1,5 +1,6 @@
 import { createSign } from "node:crypto";
-import { vapidFromEnv, webPushProvider } from "./web-push";
+import { webPushProvider } from "./web-push";
+import { vapidFor } from "./vapid-store";
 
 /** Fournisseur de push abstrait : le reste du code ne connaît ni FCM ni APNs. */
 export interface PushMessage { title: string; body: string; data: Record<string, string> }
@@ -75,10 +76,10 @@ export function routedProvider(fcm: PushProvider | null, web: PushProvider | nul
   return { name: "fcm+web", send: (token, msg) => (token.startsWith("{") ? web! : fcm!).send(token, msg) };
 }
 
-/** Fournisseur configuré, ou null si l'église n'a fourni aucun identifiant (aucun envoi n'est alors simulé). */
-export function getPushProvider(): PushProvider | null {
+/** Fournisseur de l'église, ou null si aucun n'est possible (aucun envoi n'est alors simulé). */
+export async function getPushProvider(churchId: string): Promise<PushProvider | null> {
   if (override !== undefined) return override;
   const sa = process.env.FCM_SERVICE_ACCOUNT_JSON;
-  const vapid = vapidFromEnv();
+  const vapid = await vapidFor(churchId);
   return routedProvider(sa ? fcmProvider(sa) : null, vapid ? webPushProvider(vapid) : null);
 }

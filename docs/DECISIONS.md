@@ -161,3 +161,8 @@
 **Vie privée :** commandes et demandes vont à la seule personne concernée (public `user`, catégorie `personal`), sans le contenu de la réponse ; le personnel ne les voit pas dans la liste des campagnes ; elles sont effacées avec le compte.
 **Rappels :** envoyés par l'unique tâche quotidienne, déplacée à 13:17 UTC (matin en Haïti). Un événement publié après cette heure pour le lendemain n'a pas de rappel. S'il y a des inscrits, eux seuls sont prévenus.
 **Non vérifié :** réception sur un vrai appareil (Web Push : clés VAPID nécessaires ; Android : boîte de réception seulement tant que Firebase n'est pas configuré).
+
+## ADR-025 — Clés des notifications web créées par le serveur
+**Décision (demande du propriétaire) :** plus de clés VAPID à générer ni à saisir pour chaque église : le serveur les crée au premier besoin (migration 0029). Remplace la saisie manuelle prévue par l'ADR-023.
+**Contrepartie :** la clé privée est dans la base et non plus seulement dans Vercel. Elle est chiffrée (AES-256-GCM) avec une clé dérivée de `CRON_SECRET`, absent de la base : une base volée ne suffit pas pour envoyer des notifications.
+

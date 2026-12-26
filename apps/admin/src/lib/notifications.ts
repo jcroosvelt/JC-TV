@@ -133,7 +133,7 @@ const PUSH_BATCH = 500;
  * (sinon on le dit : pushStatus = "no_provider", rien n'est simulé). Idempotent : la campagne est « réservée » par un UPDATE conditionnel.
  */
 export async function dispatchCampaign(churchId: string, id: string, actor: string | null) {
-  const provider = getPushProvider();
+  const provider = await getPushProvider(churchId);
   const camp = await withChurch(churchId, async (tx) => {
     const c = (await tx.query("UPDATE notification_campaigns SET status = 'sending' WHERE id = $1 AND status IN ('draft','scheduled') RETURNING id, category, title, body", [id])).rows[0];
     if (!c) return null;

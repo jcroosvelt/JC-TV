@@ -140,7 +140,7 @@ describe("notifications automatiques", () => {
     await updateOrderStatus(admin, order, { status: "completed" });
     expect(push.sent).toHaveLength(1);
     const d = (await owner.query("INSERT INTO deletion_requests(church_id,user_id) VALUES ($1,$2) RETURNING id", [A, m2.userId])).rows[0].id;
-    await processDeletion(admin, d);
+    await processDeletion(admin, d, "process");
     expect((await owner.query("SELECT 1 FROM notification_campaigns WHERE user_id = $1", [m2.userId])).rowCount).toBe(0);
   });
 });

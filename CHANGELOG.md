@@ -1,5 +1,8 @@
 # Changelog
 
+## Notifications web sans réglage
+- Clés créées par le serveur (clé privée chiffrée) ; plus rien à saisir dans Vercel. Migration 0029.
+
 ## Notifications automatiques
 - Radio à l'antenne, direct vidéo, rappel la veille d'un événement, état des commandes, réponse aux demandes pastorales.
 - Interrupteurs dans le tableau de bord. Tâche quotidienne déplacée à 13:17 UTC. Migration 0028.

@@ -3,8 +3,8 @@ import type { PushMessage, PushProvider, PushResult } from "./push";
 
 /**
  * Notifications de l'application web (PWA) : protocole Web Push (VAPID), sans compte Firebase ni service tiers payant.
- * Les clés VAPID sont celles de l'église, saisies dans les variables d'environnement du serveur (jamais dans le dépôt) :
- * VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, et facultativement VAPID_SUBJECT (« mailto:… » ou adresse https ; par défaut l'adresse Vercel de production).
+ * Les clés VAPID sont créées par le serveur (voir vapid-store.ts) ; on peut aussi les imposer par les variables d'environnement
+ * VAPID_PUBLIC_KEY et VAPID_PRIVATE_KEY (jamais dans le dépôt). Facultatif : VAPID_SUBJECT (« mailto:… » ou adresse https ; par défaut l'adresse Vercel de production).
  * Écrit d'après la norme et la documentation de la bibliothèque ; NON VÉRIFIÉ avec un vrai navigateur ni un vrai iPhone (voir PROJECT_STATUS.md).
  */
 export interface VapidConfig { publicKey: string; privateKey: string; subject: string }
@@ -36,9 +36,14 @@ export function canonicalSubscription(raw: string): string | null {
 export function vapidFromEnv(env: Record<string, string | undefined> = process.env): VapidConfig | null {
   const publicKey = env.VAPID_PUBLIC_KEY?.trim(), privateKey = env.VAPID_PRIVATE_KEY?.trim();
   if (!publicKey || !privateKey) return null;
+  const subject = vapidSubject(env);
+  return subject ? { publicKey, privateKey, subject } : null;
+}
+
+/** Contact exigé par les services de push : VAPID_SUBJECT, sinon l'adresse Vercel de production. */
+export function vapidSubject(env: Record<string, string | undefined> = process.env): string | null {
   const subject = env.VAPID_SUBJECT?.trim() || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
-  if (!/^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/.test(subject)) return null;
-  return { publicKey, privateKey, subject };
+  return /^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/.test(subject) ? subject : null;
 }
 
 type Sender = (sub: WebSubscription, payload: string, options: webpush.RequestOptions) => Promise<unknown>;

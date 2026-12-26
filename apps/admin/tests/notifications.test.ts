@@ -9,6 +9,7 @@ import { fcmProvider, setPushProvider, type PushMessage, type PushProvider } fro
 import { assertCronAuth, runJobs } from "@/lib/jobs";
 import { processDeletion } from "@/lib/profile";
 import { generateKeyPairSync } from "node:crypto";
+import { vapidFor } from "@/lib/vapid-store";
 
 const ADMIN_URL = process.env.TEST_ADMIN_URL ?? "postgres://postgres@localhost:5433/postgres";
 const DB = `jctv_notif_${process.pid}`;
@@ -236,5 +237,27 @@ describe("effacement de compte", () => {
     const id = (await owner.query("SELECT id FROM deletion_requests WHERE user_id=$1", [m3.userId])).rows[0].id;
     await processDeletion(admin, id, "process");
     expect((await owner.query("SELECT count(*)::int n FROM notification_devices WHERE user_id=$1", [m3.userId])).rows[0].n).toBe(0);
+  });
+});
+
+describe("clés des notifications web créées par le serveur", () => {
+  const env = { CRON_SECRET: "secret-de-test-0123456789", VERCEL_PROJECT_PRODUCTION_URL: "eglise.example" };
+
+  it("une paire par église, stable, clé privée illisible dans la base", async () => {
+    const [one, two] = await Promise.all([vapidFor(A, env), vapidFor(A, env)]);          // deux premières demandes en même temps
+    expect(one).toEqual(two);
+    expect(one!.subject).toBe("https://eglise.example");
+    expect(await vapidFor(A, env)).toEqual(one);
+    expect((await vapidFor(B, env))!.publicKey).not.toBe(one!.publicKey);
+    const row = (await owner.query("SELECT private_key_enc FROM push_keys WHERE church_id = $1", [A])).rows[0];
+    expect(row.private_key_enc).not.toContain(one!.privateKey);
+  });
+
+  it("secret changé : nouvelle paire ; sans secret : rien ; les variables d'environnement passent d'abord", async () => {
+    const before = await vapidFor(A, env);
+    const after = await vapidFor(A, { ...env, CRON_SECRET: "un-autre-secret-0123456789" });
+    expect(after!.publicKey).not.toBe(before!.publicKey);
+    expect(await vapidFor(A, { VERCEL_PROJECT_PRODUCTION_URL: "eglise.example" })).toBeNull();
+    expect((await vapidFor(A, { ...env, VAPID_PUBLIC_KEY: "a", VAPID_PRIVATE_KEY: "b" }))!.publicKey).toBe("a");
   });
 });
