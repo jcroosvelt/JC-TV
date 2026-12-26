@@ -32,6 +32,22 @@ if [ -f "$root/churches/$slug/logo.jpg" ]; then
   cp "$root/churches/$slug/logo.jpg" "$root/apps/mobile/assets/church/logo.jpg"
   python3 "$root/scripts/make-icons.py" "$root/churches/$slug/logo.jpg" "$root/apps/mobile/android/app/src/main/res" || echo "Icônes non régénérées (Pillow absent) : icône par défaut conservée" >&2
 fi
+# Notifications Android (optionnel) : churches/<slug>/google-services.json, téléchargé depuis la console Firebase (fichier non versionné).
+fb="$root/churches/$slug/google-services.json"
+if [ -f "$fb" ]; then
+  values="$(node -e '
+    const c=require(process.argv[1]), id=process.argv[2];
+    const app=(c.client||[]).find((x)=>x.client_info?.android_client_info?.package_name===id);
+    const v=[app?.client_info?.mobilesdk_app_id, c.project_info?.project_number, app?.api_key?.[0]?.current_key, c.project_info?.project_id];
+    if (v.some((x)=>typeof x!=="string"||!/^[A-Za-z0-9:_-]+$/.test(x))) process.exit(3);
+    process.stdout.write(v.join(" "));
+  ' "$fb" "$app_id")" || { echo "google-services.json ne contient pas l'application $app_id : téléchargez-le après avoir ajouté cet identifiant dans Firebase." >&2; exit 2; }
+  read -r CHURCH_FIREBASE_APP_ID CHURCH_FIREBASE_SENDER_ID CHURCH_FIREBASE_API_KEY CHURCH_FIREBASE_PROJECT_ID <<< "$values"
+  export CHURCH_FIREBASE_APP_ID CHURCH_FIREBASE_SENDER_ID CHURCH_FIREBASE_API_KEY CHURCH_FIREBASE_PROJECT_ID
+  echo "Notifications Android : Firebase ($CHURCH_FIREBASE_PROJECT_ID)"
+else
+  echo "Notifications Android : non configurées (pas de churches/$slug/google-services.json)"
+fi
 [ -z "${PREPARE_ONLY:-}" ] || exit 0
 
 export CHURCH_APP_ID="$app_id" CHURCH_APP_NAME="$app_name"

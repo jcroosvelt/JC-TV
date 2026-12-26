@@ -5,6 +5,7 @@ import 'core/api_client.dart';
 import 'core/app_state.dart';
 import 'core/build_config.dart';
 import 'core/church_config.dart';
+import 'core/push_port.dart';
 import 'core/radio_player.dart';
 import 'core/session_store.dart';
 import 'core/web_media_session.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
   try {
     await JustAudioBackend.init(channelName: 'Radio');
   } catch (_) {/* sans service audio, la radio ne jouera pas en arrière-plan mais l'application démarre */}
+  await AndroidPushPort.init();
   final state = AppState(
     api: ApiClient(baseUrl: kIsWeb && BuildConfig.apiBaseUrl.isEmpty ? Uri.base.origin : BuildConfig.apiBaseUrl),
     store: SecureSessionStore(),

@@ -166,3 +166,8 @@
 **Décision (demande du propriétaire) :** plus de clés VAPID à générer ni à saisir pour chaque église : le serveur les crée au premier besoin (migration 0029). Remplace la saisie manuelle prévue par l'ADR-023.
 **Contrepartie :** la clé privée est dans la base et non plus seulement dans Vercel. Elle est chiffrée (AES-256-GCM) avec une clé dérivée de `CRON_SECRET`, absent de la base : une base volée ne suffit pas pour envoyer des notifications.
 
+## ADR-026 — Notifications Android par Firebase Cloud Messaging
+**Décision (choix du propriétaire) :** FCM pour l'APK ; les autres voies sans compte sont trop lentes, gourmandes en batterie ou exigent une deuxième application. Un projet Firebase commun, une application Android par église ; les jetons restent dans la base de chaque église.
+**Choix technique :** pas de plugin Gradle google-services : le script de fabrication injecte les quatre valeurs publiques en ressources. Une APK sans configuration se fabrique comme avant, sans l'interrupteur. Le serveur envoie au jeton d'enregistrement (`getToken`, marqué obsolète par le plugin mais toujours pris en charge).
+**Non vérifié :** envoi réel et réception sur un appareil.
+

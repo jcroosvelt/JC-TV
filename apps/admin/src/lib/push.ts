@@ -76,10 +76,17 @@ export function routedProvider(fcm: PushProvider | null, web: PushProvider | nul
   return { name: "fcm+web", send: (token, msg) => (token.startsWith("{") ? web! : fcm!).send(token, msg) };
 }
 
+/** FCM de l'église, d'après FCM_SERVICE_ACCOUNT_JSON ; une valeur mal collée ne doit pas bloquer les notifications web. */
+export function fcmFromEnv(env: Record<string, string | undefined> = process.env): PushProvider | null {
+  const sa = env.FCM_SERVICE_ACCOUNT_JSON?.trim();
+  if (!sa) return null;
+  try { return fcmProvider(sa); }
+  catch { console.error("FCM_SERVICE_ACCOUNT_JSON illisible : notifications Android désactivées."); return null; }
+}
+
 /** Fournisseur de l'église, ou null si aucun n'est possible (aucun envoi n'est alors simulé). */
 export async function getPushProvider(churchId: string): Promise<PushProvider | null> {
   if (override !== undefined) return override;
-  const sa = process.env.FCM_SERVICE_ACCOUNT_JSON;
   const vapid = await vapidFor(churchId);
-  return routedProvider(sa ? fcmProvider(sa) : null, vapid ? webPushProvider(vapid) : null);
+  return routedProvider(fcmFromEnv(), vapid ? webPushProvider(vapid) : null);
 }

@@ -6,7 +6,7 @@ import 'api_client.dart';
 import 'church_config.dart';
 import 'radio_player.dart';
 import 'session_store.dart';
-import 'web_push.dart';
+import 'push_port.dart';
 import '../features/bible/bible.dart';
 
 enum AuthStatus { unknown, signedOut, signedIn }
@@ -107,6 +107,7 @@ class AppState extends ChangeNotifier {
         me = await api.me();
         auth = AuthStatus.signedIn;
         unawaited(loadAvatar());
+        unawaited(AndroidPushPort.resync(api, lang));
       } on ApiException catch (e) {
         if (e.status == 401) {
           await store.clearToken();
@@ -154,6 +155,7 @@ class AppState extends ChangeNotifier {
     auth = AuthStatus.signedIn;
     notifyListeners();
     unawaited(loadAvatar());
+    unawaited(AndroidPushPort.resync(api, lang));
   }
 
   /// Inscription libre d'un fidèle (le serveur ouvre directement une session).
@@ -168,12 +170,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
-    // Application web : cet appareil ne doit plus recevoir les notifications du compte qui part (appareil partagé).
-    final device = WebPush.stored('push_device');
+    // Cet appareil ne doit plus recevoir les notifications du compte qui part (appareil partagé).
+    final push = devicePushPort();
+    final device = push.stored('push_device');
     if (device != null) {
       try { await api.call('DELETE', '/api/me/devices/$device'); } catch (_) {}
-      await WebPush.unsubscribe();
-      WebPush.store('push_device', null);
+      await push.unsubscribe();
+      push.store('push_device', null);
     }
     try {
       await api.logout();

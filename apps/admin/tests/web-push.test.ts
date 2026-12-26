@@ -1,3 +1,4 @@
+import { fcmFromEnv } from "@/lib/push";
 import { describe, expect, it } from "vitest";
 import { createECDH, randomBytes } from "node:crypto";
 import * as webpush from "web-push";
@@ -31,6 +32,15 @@ describe("abonnement web : forme canonique", () => {
     for (const bad of ["", "pas du json", "null", "[]", JSON.stringify({ endpoint: s.endpoint }), JSON.stringify({ ...s, endpoint: "https://evil.example/x" }),
       JSON.stringify({ ...s, keys: { ...s.keys, auth: "***" } }), JSON.stringify({ ...s, keys: { ...s.keys, p256dh: "court" } }), JSON.stringify({ ...s, keys: { p256dh: 1, auth: 2 } })])
       expect(canonicalSubscription(bad), bad).toBeNull();
+  });
+});
+
+describe("configuration FCM", () => {
+  it("une valeur absente ou mal collée désactive Android sans erreur", () => {
+    expect(fcmFromEnv({})).toBeNull();
+    expect(fcmFromEnv({ FCM_SERVICE_ACCOUNT_JSON: "pas du json" })).toBeNull();
+    expect(fcmFromEnv({ FCM_SERVICE_ACCOUNT_JSON: "{}" })).toBeNull();
+    expect(fcmFromEnv({ FCM_SERVICE_ACCOUNT_JSON: JSON.stringify({ project_id: "p", client_email: "a@b.c", private_key: "k" }) })?.name).toBe("fcm");
   });
 });
 

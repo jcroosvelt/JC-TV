@@ -34,6 +34,7 @@
 | 20 | Modération des commentaires du mur de prière (liste + suppression par le personnel) | Fait, testé (212 tests + essai navigateur). Pas d'APK à refaire (dashboard/serveur) |
 | 15 | Préproduction et publication | **En cours** : CI au vert, production en ligne, pages légales publiques et suppression de compte livrées ; reste clé de signature, compte Play, Firebase, essais sur téléphone (docs/RELEASE.md) |
 | 21 | Notifications automatiques (ADR-024) | Fait, testé (5 tests + essai navigateur). **Non vérifié** : réception sur un vrai appareil |
+| 22 | Notifications Android (Firebase, ADR-026) | Code livré et compilé ; **en attente** du projet Firebase du propriétaire. Aucun envoi réel vérifié |
 
 ## Décisions confirmées
 - Une application par église, code commun réutilisable (ADR-001).

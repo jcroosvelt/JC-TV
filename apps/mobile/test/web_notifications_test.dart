@@ -30,6 +30,14 @@ class FakePort extends WebPushPort {
   void store(String key, String? value) => store_[key] = value;
 }
 
+class FakeAndroidPort extends FakePort {
+  FakeAndroidPort(super.st);
+  @override
+  String get platform => 'android';
+  @override
+  String? serverKey(Map<String, dynamic> k) => k['android'] == true ? '' : null;
+}
+
 Future<AppState> mount(WidgetTester t, FakePort port, {bool enabled = true, List<String>? calls}) async {
   final s = makeState(server: fakeServer(extra: (http.Request r) async {
     calls?.add('${r.method} ${r.url.path}');
@@ -87,5 +95,27 @@ void main() {
     await mount(t, FakePort('on'), calls: calls);
     expect(calls, contains('POST /api/me/devices'));
     expect(t.widget<Switch>(find.byType(Switch)).value, isTrue);
+  });
+
+  testWidgets('Android : abonnement enregistré comme appareil Android, seulement si le serveur a Firebase', (t) async {
+    final port = FakeAndroidPort('off'), calls = <String>[];
+    final bodies = <String>[];
+    final s = makeState(server: fakeServer(extra: (http.Request r) async {
+      calls.add('${r.method} ${r.url.path}');
+      if (r.url.path == '/api/push/key') return http.Response(jsonEncode({'enabled': true, 'publicKey': 'BKEY', 'android': true}), 200, headers: {'content-type': 'application/json'});
+      if (r.url.path == '/api/me/devices') { bodies.add(r.body); return http.Response(jsonEncode({'id': 'dev-a'}), 201, headers: {'content-type': 'application/json'}); }
+      return null;
+    }));
+    await t.pumpWidget(ChangeNotifierProvider<AppState>.value(value: s, child: MaterialApp(home: Scaffold(body: WebNotificationsTile(key: UniqueKey(), port: port)))));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(Switch));
+    await t.pumpAndSettle();
+    expect(jsonDecode(bodies.single)['platform'], 'android');
+  });
+
+  testWidgets('Android, serveur sans Firebase : interrupteur bloqué', (t) async {
+    await mount(t, FakeAndroidPort('off'));
+    expect(find.textContaining('pas encore activé'), findsOneWidget);
+    expect(t.widget<Switch>(find.byType(Switch)).onChanged, isNull);
   });
 }

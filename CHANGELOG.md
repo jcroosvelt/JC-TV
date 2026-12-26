@@ -1,5 +1,9 @@
 # Changelog
 
+## Notifications Android (Firebase)
+- Interrupteur « Recevoir les notifications » dans l'APK fabriquée avec la configuration Firebase ; voir docs/FIREBASE.md.
+- Une clé Firebase mal collée ne bloque plus les notifications web.
+
 ## Notifications web sans réglage
 - Clés créées par le serveur (clé privée chiffrée) ; plus rien à saisir dans Vercel. Migration 0029.
 

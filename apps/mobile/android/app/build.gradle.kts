@@ -38,6 +38,11 @@ android {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = churchAppId
         resValue("string", "app_name", churchAppName)
+        // Firebase (notifications) : valeurs publiques tirées de churches/<slug>/google-services.json par le script de fabrication.
+        // Sans elles, l'application est fabriquée sans notifications sur le téléphone.
+        val firebase = mapOf("google_app_id" to "CHURCH_FIREBASE_APP_ID", "gcm_defaultSenderId" to "CHURCH_FIREBASE_SENDER_ID",
+            "google_api_key" to "CHURCH_FIREBASE_API_KEY", "project_id" to "CHURCH_FIREBASE_PROJECT_ID")
+        if (firebase.values.all { !System.getenv(it).isNullOrBlank() }) firebase.forEach { (name, env) -> resValue("string", name, System.getenv(env)!!) }
         ndk { abiFilters.addAll(abiFilterList) }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.

@@ -2,23 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/strings.dart';
-import '../../core/web_push.dart';
+import '../../core/push_port.dart';
 
-/// Accès au navigateur (remplaçable dans les tests : hors navigateur, WebPush ne fait rien).
-class WebPushPort {
-  const WebPushPort();
-  Future<String> state() => WebPush.state();
-  Future<String?> subscribe(String key) => WebPush.subscribe(key);
-  Future<void> unsubscribe() => WebPush.unsubscribe();
-  String? stored(String key) => WebPush.stored(key);
-  void store(String key, String? value) => WebPush.store(key, value);
-}
+export '../../core/push_port.dart' show WebPushPort;
 
-/// Interrupteur « Notifications sur cet appareil » de l'application web (profil). Affiché seulement dans un navigateur.
+/// Interrupteur « Notifications sur cet appareil » (profil) : application web, ou Android avec Firebase.
 /// La clé publique est lue dès l'ouverture de l'écran : iOS n'accepte la demande d'autorisation que dans la foulée du toucher de l'utilisateur.
 class WebNotificationsTile extends StatefulWidget {
-  final WebPushPort port;
-  const WebNotificationsTile({super.key, this.port = const WebPushPort()});
+  final WebPushPort? port;
+  const WebNotificationsTile({super.key, this.port});
   @override
   State<WebNotificationsTile> createState() => _WebNotificationsTileState();
 }
@@ -29,6 +21,7 @@ class _WebNotificationsTileState extends State<WebNotificationsTile> {
   String? _key;
   bool _busy = false;
   String? _error;
+  late final WebPushPort _port = widget.port ?? devicePushPort();
 
   @override
   void initState() {
@@ -38,15 +31,12 @@ class _WebNotificationsTileState extends State<WebNotificationsTile> {
 
   Future<void> _load() async {
     final api = context.read<AppState>().api;
-    var st = await widget.port.state();
+    var st = await _port.state();
     if (st == 'off' || st == 'on') {
       try {
         final k = await api.call('GET', '/api/push/key') as Map<String, dynamic>;
-        if (k['enabled'] == true) {
-          _key = k['publicKey'] as String;
-        } else {
-          st = 'not-configured';
-        }
+        _key = _port.serverKey(k);
+        if (_key == null) st = 'not-configured';
       } catch (_) {
         st = 'unsupported';
       }
@@ -58,10 +48,10 @@ class _WebNotificationsTileState extends State<WebNotificationsTile> {
 
   Future<String?> _register([String? subscription]) async {
     final s = context.read<AppState>();
-    final sub = subscription ?? await widget.port.subscribe(_key!);
+    final sub = subscription ?? await _port.subscribe(_key!);
     if (sub == null) return null;
-    final d = await s.api.call('POST', '/api/me/devices', {'platform': 'web', 'token': sub, 'locale': s.lang}) as Map<String, dynamic>;
-    widget.port.store(_idKey, d['id'] as String?);
+    final d = await s.api.call('POST', '/api/me/devices', {'platform': _port.platform, 'token': sub, 'locale': s.lang}) as Map<String, dynamic>;
+    _port.store(_idKey, d['id'] as String?);
     return sub;
   }
 
@@ -72,12 +62,12 @@ class _WebNotificationsTileState extends State<WebNotificationsTile> {
     try {
       if (on) {
         final sub = await _register();   // première opération asynchrone = la demande d'autorisation du navigateur (geste utilisateur)
-        _state = sub == null ? await widget.port.state() : 'on';
+        _state = sub == null ? await _port.state() : 'on';
       } else {
-        final id = widget.port.stored(_idKey);
+        final id = _port.stored(_idKey);
         if (id != null) { try { await api.call('DELETE', '/api/me/devices/$id'); } catch (_) {} }
-        await widget.port.unsubscribe();
-        widget.port.store(_idKey, null);
+        await _port.unsubscribe();
+        _port.store(_idKey, null);
         _state = 'off';
       }
     } catch (_) {
@@ -93,7 +83,7 @@ class _WebNotificationsTileState extends State<WebNotificationsTile> {
     if (_state == 'loading') return const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator());
     final msg = switch (_state) {
       'needs-install' => t('wn_install'),
-      'denied' => t('wn_denied'),
+      'denied' => t(_port.platform == 'android' ? 'wn_denied_android' : 'wn_denied'),
       'unsupported' => t('wn_unsupported'),
       'not-configured' => t('wn_notconfigured'),
       _ => t('wn_help'),

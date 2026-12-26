@@ -11,7 +11,7 @@ export default async function Confidentialite() {
       <ul>
         <li><strong>Compte :</strong> adresse e-mail, nom affiché, pseudo (facultatif), mot de passe (conservé sous forme chiffrée irréversible, jamais en clair), langue.</li>
         <li><strong>Ce que vous faites dans l’application :</strong> inscriptions aux événements, demandes de prière et commentaires, messages du chat des directs, demandes pastorales, et, si ces services sont activés, commandes et dons.</li>
-        <li><strong>Appareil :</strong> si vous acceptez les notifications, un identifiant technique de votre appareil pour vous les envoyer.</li>
+        <li><strong>Appareil :</strong> si vous acceptez les notifications, un identifiant technique de votre appareil pour vous les envoyer. L'envoi passe par Firebase (Google) sur l'application Android, et par le service de notification de votre navigateur sur l'application web.</li>
         <li><strong>Sécurité :</strong> sessions de connexion (appareil, dernière activité) et journal des actions sensibles, sans le contenu de vos messages.</li>
       </ul>
       <p>Nous n’affichons pas de publicité, n’utilisons pas de traceurs publicitaires et ne vendons ni ne louons aucune donnée.</p>

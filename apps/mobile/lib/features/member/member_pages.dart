@@ -8,6 +8,7 @@ import '../../core/app_state.dart';
 import '../../core/strings.dart';
 import '../../ui/user_avatar.dart';
 import 'web_notifications.dart';
+import '../../core/push_port.dart';
 
 /// Exécute un appel ; renvoie null si OK, sinon le message à afficher. Une session expirée (401) déconnecte.
 Future<String?> guarded(BuildContext context, Future<dynamic> Function() call) async {
@@ -641,7 +642,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
       ]),
-      if (kIsWeb) section(t('wn_title'), const [WebNotificationsTile()]),
+      if (kIsWeb || AndroidPushPort.available) section(t('wn_title'), const [WebNotificationsTile()]),
       section(t('changePassword'), [
         TextField(controller: _cur, obscureText: true, decoration: deco(t('currentPassword'), icon: Icons.lock_outline)),
         const SizedBox(height: 12),
