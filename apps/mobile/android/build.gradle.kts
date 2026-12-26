@@ -15,6 +15,14 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+// Certains modules anciens (orientation, utilisé par le direct vidéo) visent un Android trop ancien pour leurs dépendances.
+subprojects {
+    pluginManager.withPlugin("com.android.library") {
+        extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension> {
+            finalizeDsl { if ((it.compileSdk ?: 0) < 36) it.compileSdk = 36 }
+        }
+    }
+}
 subprojects {
     project.evaluationDependsOn(":app")
 }
